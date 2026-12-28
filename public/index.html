@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14210f">
+<title>ChessWow — хаотичные шахматы онлайн</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♚</text></svg>">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="logo"><span class="king">♚</span> CHESS<span>WOW</span></div>
+    <div class="spacer"></div>
+    <button id="userchip" class="chip hidden" title="Профиль"><b id="uc-nick"></b><span id="uc-rating"></span></button>
+    <button id="btn-mute" class="icon" title="Звук" aria-label="Звук">🔊</button>
+  </header>
+  <div id="netbanner" class="hidden">Связь потеряна — переподключаемся…</div>
+
+  <main>
+    <!-- вход -->
+    <section id="screen-auth" class="screen card narrow hidden">
+      <h1>Добро пожаловать</h1>
+      <p class="muted">Шахматы, в которые вмешиваются машины, корги, катапульты и короли с пушками.</p>
+      <div class="tabs">
+        <button class="tab active" data-tab="login">Вход</button>
+        <button class="tab" data-tab="register">Регистрация</button>
+      </div>
+      <form id="auth-form" autocomplete="on">
+        <label>Ник <input id="auth-nick" maxlength="16" autocomplete="username" placeholder="3–16 символов"></label>
+        <label>Пароль <input id="auth-pass" type="password" maxlength="64" autocomplete="current-password" placeholder="от 6 символов"></label>
+        <div id="auth-msg" class="msg"></div>
+        <button id="auth-submit" class="btn primary" type="submit">Войти</button>
+      </form>
+      <div class="or">или</div>
+      <button id="btn-guest" class="btn">Играть как гость</button>
+      <p class="tiny muted">Гость играет с друзьями и с компьютером. Рейтинг — только для аккаунтов.</p>
+    </section>
+
+    <!-- меню -->
+    <section id="screen-menu" class="screen hidden">
+      <div class="card hero">
+        <div class="hero-rating">
+          <div class="label">Рейтинг</div>
+          <div id="m-rating" class="big">—</div>
+          <div id="m-stats" class="muted">&nbsp;</div>
+        </div>
+        <div class="hero-btns">
+          <button id="btn-ranked" class="btn primary big">⚔ Рейтинговая игра</button>
+          <button id="btn-four" class="btn big">👥 Игра на 4 (с ботами)</button>
+          <button id="btn-team" class="btn big">⚔️ Битва 2×2: стенка на стенку</button>
+          <button id="btn-team-cross" class="btn wide">🤝 2×2 на кресте</button>
+          <button id="btn-bot" class="btn big">🤖 Против компьютера</button>
+          <div class="levels" id="levels"><button data-l="1">Новичок</button><button data-l="2" class="on">Нормальный</button><button data-l="3">Гроссмейстер</button><button data-l="4">👹 Монстр</button></div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Игра с другом</h3>
+          <button id="btn-create" class="btn wide">Создать лобби (1 на 1)</button>
+          <button id="btn-create4" class="btn wide">Создать лобби на 4</button>
+          <button id="btn-create-team" class="btn wide">Создать лобби «Битва 2×2»</button>
+          <div class="join">
+            <input id="join-code" maxlength="4" placeholder="КОД" autocomplete="off" spellcheck="false">
+            <button id="btn-join" class="btn">Войти по коду</button>
+          </div>
+          <p class="tiny muted">Друг вводит код или открывает вашу ссылку — и вы играете.</p>
+        </div>
+        <div class="card">
+          <h3>Сообщество</h3>
+          <button id="btn-top" class="btn wide">🏆 Таблица лидеров</button>
+          <button id="btn-logout" class="btn wide ghost">Выйти из аккаунта</button>
+          <p id="guest-hint" class="tiny muted hidden">Вы играете как гость — <a href="#" id="link-register">войдите</a>, чтобы получить рейтинг.</p>
+        </div>
+      </div>
+      <details class="card guide"><summary>🎲 Что тут бывает?</summary>
+        <div class="guide-grid">
+          <span>✈ воздушный удар</span><span>☄ метеорит</span><span>⚡ молния</span><span>🛸 НЛО крадёт фигуру</span>
+          <span>⚓ высадка в Нормандии</span><span>🪂 десант отстающему</span><span>❄ заморозка</span><span>🛡 щит</span>
+          <span>🕵 перебежчик</span><span>🌪 торнадо</span><span>⭐ ход ещё раз</span><span>💣 мины</span>
+          <span>🧬 эволюция фигур</span><span>⏳ сбой времени</span><span>🚗 машины и 🐕 корги</span><span>👑 король стреляет</span>
+        </div>
+        <p class="tiny muted">Король не защищён шахом: побеждает тот, кто съест короля. На ход — 15 секунд, иначе ход делается случайно.</p>
+      </details>
+      <div class="card" id="recent-card">
+        <h3>Последние партии</h3>
+        <div id="recent" class="muted">Пока нет партий.</div>
+      </div>
+    </section>
+
+    <!-- поиск -->
+    <section id="screen-queue" class="screen card narrow hidden">
+      <div class="spinner"></div>
+      <h2>Ищем соперника…</h2>
+      <div id="q-time" class="big">0:00</div>
+      <p class="muted">Подбираем игрока близкого рейтинга. Чем дольше ждём, тем шире поиск.</p>
+      <button id="btn-unqueue" class="btn">Отмена</button>
+    </section>
+
+    <!-- лобби -->
+    <section id="screen-room" class="screen card narrow hidden">
+      <div class="label">Код лобби</div>
+      <div id="room-code" class="code">----</div>
+      <div class="row">
+        <button id="btn-copy-code" class="btn">Скопировать код</button>
+        <button id="btn-copy-link" class="btn">Скопировать ссылку</button>
+      </div>
+      <div class="slots">
+        <div class="slot"><canvas class="mini" id="mini-w" width="72" height="72"></canvas><div><b id="slot-host">—</b><div class="tiny muted">белые · хост</div></div></div>
+        <div class="slot"><canvas class="mini" id="mini-b" width="72" height="72"></canvas><div><b id="slot-guest">ждём друга…</b><div class="tiny muted">чёрные</div></div><span id="slot-ready" class="tag"></span></div>
+      </div>
+      <button id="btn-room-main" class="btn primary big wide">Начать игру</button>
+      <button id="btn-room-leave" class="btn ghost wide">Выйти из лобби</button>
+    </section>
+
+    <!-- лобби на 4 -->
+    <section id="screen-room4" class="screen card narrow hidden">
+      <div class="label" id="room4-label">Код лобби · на 4 игрока</div>
+      <div id="room4-code" class="code">----</div>
+      <div class="row"><button id="btn-copy-code4" class="btn">Скопировать код</button><button id="btn-copy-link4" class="btn">Скопировать ссылку</button></div>
+      <div id="room4-slots" class="slots"></div>
+      <div class="levels" id="levels4"><button data-l="1">Боты: лёгкие</button><button data-l="2" class="on">нормальные</button><button data-l="3">сильные</button><button data-l="4">👹 монстры</button></div>
+      <p class="tiny muted">Свободные места займут боты. Можно начинать, когда готовы.</p>
+      <button id="btn-room4-start" class="btn primary big wide">Начать игру</button>
+      <button id="btn-room4-leave" class="btn ghost wide">Выйти из лобби</button>
+    </section>
+
+    <!-- игра на 4 -->
+    <section id="screen-game4" class="screen hidden">
+      <div class="gamewrap">
+        <div class="seats4" id="seats4"></div>
+        <div class="boardwrap sq4" id="wrap4"><canvas id="board4" aria-label="Доска на четверых"></canvas></div>
+        <div class="verdict" id="verdict4"><div id="v4-me" class="vchip"></div><div id="v4-last" class="vchip"></div></div>
+        <div class="gamebtns"><span id="turn4" class="turn"></span><button id="btn-resign4" class="btn ghost">Сдаться</button></div>
+      </div>
+    </section>
+
+    <!-- лидеры -->
+    <section id="screen-top" class="screen card hidden">
+      <h2>🏆 Таблица лидеров</h2>
+      <table id="top-table"><thead><tr><th>#</th><th>Игрок</th><th>Рейтинг</th><th>П</th><th>Пор</th><th>Н</th></tr></thead><tbody></tbody></table>
+      <button id="btn-top-back" class="btn">← В меню</button>
+    </section>
+
+    <!-- игра -->
+    <section id="screen-game" class="screen hidden">
+      <div class="gamewrap">
+        <div class="pbar" id="bar-opp"><canvas class="mini" id="av-opp" width="72" height="72"></canvas><div class="pinfo"><b id="opp-name">—</b><span id="opp-rating" class="muted"></span></div><div id="opp-timer" class="timer"></div></div>
+        <div class="boardwrap">
+          <canvas id="board" aria-label="Шахматная доска"></canvas>
+          <div id="board-hint" class="board-hint hidden"></div>
+        </div>
+        <div class="pbar" id="bar-me"><canvas class="mini" id="av-me" width="72" height="72"></canvas><div class="pinfo"><b id="me-name">—</b><span id="me-rating" class="muted"></span></div><div id="me-timer" class="timer"></div></div>
+        <div class="verdict" id="verdict"><div id="v-me" class="vchip"></div><div id="v-opp" class="vchip"></div></div>
+        <div class="movelist" id="movelist" aria-label="Ходы"></div>
+        <div class="gamebtns">
+          <span id="game-tag" class="tag"></span>
+          <span id="turn-info" class="turn"></span>
+          <button id="btn-resign" class="btn ghost">Сдаться</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="result4" class="modal hidden">
+    <div class="modal-card">
+      <div id="res4-title" class="res-title">Победа!</div>
+      <div id="res4-sub" class="muted"></div>
+      <ol id="res4-places" class="places"></ol>
+      <div class="row"><button id="res4-again" class="btn primary">Ещё раз</button><button id="res4-menu" class="btn">В меню</button></div>
+    </div>
+  </div>
+  <div id="result" class="modal hidden">
+    <div class="modal-card">
+      <div id="res-title" class="res-title">Победа!</div>
+      <div id="res-sub" class="muted"></div>
+      <div id="res-rating" class="res-rating"></div>
+      <div id="res-acc" class="res-acc"></div>
+      <div class="row">
+        <button id="res-again" class="btn primary">Ещё раз</button>
+        <button id="res-menu" class="btn">В меню</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="js/funny.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/moves.js"></script>
+<script src="js/render4.js"></script>
+<script src="js/app.js"></script>
+<script src="js/app4.js"></script>
+</body>
+</html>
