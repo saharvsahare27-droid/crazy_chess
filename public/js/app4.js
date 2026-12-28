@@ -5,7 +5,7 @@
   const R = new CW.Renderer4($('board4'));
   R.onSound = (n) => CW.audio.play(n);
   const G = { room: null, game: null, snap: null, level: 2, lastMode: null, lastTeams: false,
-    spellSel: null, reviveSel: null, sacSel: false, stickerSel: null, lastHandSig: '', lastTreeSig: '', lastGraveSig: '' };
+    spellSel: null, evSel: null, reviveSel: null, sacSel: false, stickerSel: null, lastHandSig: '', lastEvSig: '', lastTreeSig: '', lastGraveSig: '' };
   const REASON = { king: 'Остался один король', timeout: 'Не успели ходить', resign: 'Сдались', time: 'Время вышло — ничья', abandoned: 'Партия брошена' };
 
   function setLevelButtons(sel) {
@@ -27,12 +27,13 @@
   $('btn-copy-link4').addEventListener('click', () => G.room && A().copy(location.origin + '/?room=' + G.room.code, 'Ссылка скопирована'));
 
   function clearSpell4() {
-    G.spellSel = null; G.reviveSel = null; G.sacSel = false; G.stickerSel = null;
+    G.spellSel = null; G.evSel = null; G.reviveSel = null; G.sacSel = false; G.stickerSel = null;
     R.spellTargets = []; R.spellHoverRow = null; R.spellAoe = null;
     $('spell-hint4').classList.add('hidden');
     $('btn-spell-cancel4').classList.add('hidden');
     $('sticker-pop').classList.add('hidden');
-    G.lastHandSig = '';
+    $('grav-pop').classList.add('hidden');
+    G.lastHandSig = ''; G.lastEvSig = '';
     if (G.snap) updateSpells4();
   }
   function emptyCells4(col, anyRow) {
@@ -111,8 +112,64 @@
     if (myEmp > 0) $('emp-badge4').textContent = `🔇 ${myEmp} с`;
     $('spell-pity4').classList.toggle('hidden', !(myPity >= 2 && cards.length < maxH && !m.over));
     if (myPity >= 2) $('spell-pity4').textContent = '100% след. пешка!';
+    const evCard = m.evCard || null;
     const canCraft = !m.over && myEmp <= 0 && cards.length >= 3;
+    const canEvCraft = !m.over && myEmp <= 0 && !evCard && cards.length >= 2 && mySouls >= 4;
     $('btn-craft4').disabled = !canCraft; $('btn-craft4').classList.toggle('ready', canCraft);
+    $('btn-evcraft4').disabled = !canEvCraft; $('btn-evcraft4').classList.toggle('ready', canEvCraft);
+    const evSig = JSON.stringify([evCard, myTurn, mySouls, myEmp > 0, G.evSel && G.evSel.id, m.over, !!m.grav]);
+    if (evSig !== G.lastEvSig) {
+      G.lastEvSig = evSig;
+      const slot = $('ev-slot4'); slot.textContent = '';
+      if (!evCard) {
+        const em = document.createElement('div'); em.className = 'ev-empty';
+        em.innerHTML = '<b>🌪 ИВЕНТ-СЛОТ</b><span>' + (m.mut && m.mut.turbo ? '14%' : '7%') + ' с пешки<br>или 2 карты + 4🔮</span>';
+        slot.append(em);
+      } else {
+        const ui = A().EV_UI[evCard.type] || { icon: '🌪', name: evCard.type, desc: '', col: '#ff9f43' };
+        const wrap = document.createElement('div'); wrap.className = 'ecard-wrap';
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'ecard' + (G.evSel && G.evSel.id === evCard.id ? ' active' : '');
+        let blocked = !myTurn || mySouls < evCard.cost;
+        if (evCard.type === 'ev_gravity' && m.grav) blocked = true;
+        if (evCard.type === 'ev_risen' && !['r','b','y','g'].some((cc) => m.grave && m.grave[cc] && m.grave[cc].length)) blocked = true;
+        b.disabled = blocked;
+        const si = document.createElement('span'); si.className = 'si'; si.textContent = ui.icon;
+        const sn = document.createElement('span'); sn.className = 'sn'; sn.textContent = ui.name;
+        const sd = document.createElement('span'); sd.className = 'sd'; sd.textContent = ui.desc;
+        const sc = document.createElement('span'); sc.className = 'scost'; sc.textContent = evCard.cost > 0 ? `Каст: ${evCard.cost} 🔮` : 'БЕСПЛАТНО +2🔮';
+        b.append(si, sn, sd, sc);
+        b.addEventListener('click', () => {
+          CW.audio.unlock();
+          if (blocked) return;
+          if (G.evSel && G.evSel.id === evCard.id) { clearSpell4(); return; }
+          if (evCard.target === 'instant') { A().send({ t: 'evcast4', arg: null }); clearSpell4(); return; }
+          if (evCard.target === 'dir') {
+            R.selected = null; R.hints = []; G.spellSel = null; G.reviveSel = null; G.sacSel = false; G.stickerSel = null; G.evSel = evCard;
+            CW.modalCtx = '4p'; $('grav-pop').classList.remove('hidden');
+            $('spell-hint4').textContent = 'Выбери направление гравитации!';
+            $('spell-hint4').classList.remove('hidden'); $('btn-spell-cancel4').classList.remove('hidden');
+            G.lastEvSig = ''; updateSpells4(); return;
+          }
+          R.selected = null; R.hints = []; G.spellSel = null; G.reviveSel = null; G.sacSel = false; G.stickerSel = null; G.evSel = evCard;
+          let tgts = [];
+          if (evCard.target === 'row') {
+            for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (R.valid(r, c)) tgts.push([r, c]);
+          } else if (evCard.type === 'ev_ufo') {
+            for (const [, r, c, col, kind] of m.p) if (!sameTeam(col, me) && kind !== 'K') tgts.push([r, c]);
+          }
+          if (!tgts.length) { A().toast('Нет подходящих целей', true); G.evSel = null; return; }
+          R.spellColor = ui.col; R.spellTargets = evCard.target === 'row' ? [] : tgts; R.spellHoverRow = null;
+          $('spell-hint4').textContent = evCard.target === 'row' ? `Кликни ряд: ${ui.name}` : `Выбери цель: ${ui.name}`;
+          $('spell-hint4').classList.remove('hidden'); $('btn-spell-cancel4').classList.remove('hidden');
+          G.lastEvSig = ''; updateSpells4();
+        });
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'scard-del';
+        del.textContent = '×+3'; del.disabled = !!m.over;
+        del.addEventListener('click', (e) => { e.stopPropagation(); CW.audio.unlock(); if (G.evSel) clearSpell4(); A().send({ t: 'evsalvage4' }); });
+        wrap.append(b, del); slot.append(wrap);
+      }
+    }
     $('btn-grave4').classList.toggle('has-rev', !m.over && myGrave.some((x) => mySouls >= (myCosts[x.kind] || 2)));
     $('gift-bar4').classList.toggle('hidden', !g.teams);
     if (g.teams) {
@@ -147,7 +204,7 @@
             if (!myTurn || used >= maxSp) return;
             if (G.spellSel && G.spellSel.id === c.id) { clearSpell4(); return; }
             if (c.target === 'instant') { A().send({ t: 'spell4', id: c.id }); clearSpell4(); return; }
-            R.selected = null; R.hints = []; G.reviveSel = null; G.sacSel = false; G.stickerSel = null; G.spellSel = c;
+            R.selected = null; R.hints = []; G.evSel = null; G.reviveSel = null; G.sacSel = false; G.stickerSel = null; G.spellSel = c; $('grav-pop').classList.add('hidden');
             const tgts = spellTargets4(c);
             if (!tgts.length) { A().toast('Нет подходящих целей', true); G.spellSel = null; return; }
             R.spellColor = ui.col; R.spellTargets = c.target === 'row' ? [] : tgts; R.spellHoverRow = null;
@@ -189,6 +246,10 @@
   }
 
   CW.clearSpell4 = clearSpell4;
+  CW.onGrav4 = (dir) => {
+    if (G.evSel && G.evSel.type === 'ev_gravity') A().send({ t: 'evcast4', arg: dir });
+    clearSpell4();
+  };
   CW.onSticker4 = (code) => {
     R.selected = null; R.hints = []; G.spellSel = null; G.reviveSel = null; G.sacSel = false; G.stickerSel = code;
     $('spell-hint4').textContent = 'Кликни любую клетку для стикера';
@@ -205,6 +266,7 @@
   };
   $('btn-spell-cancel4').addEventListener('click', clearSpell4);
   $('btn-craft4').addEventListener('click', () => { CW.audio.unlock(); A().send({ t: 'craft4' }); });
+  $('btn-evcraft4').addEventListener('click', () => { CW.audio.unlock(); A().send({ t: 'evcraft4' }); });
   $('btn-sticker4').addEventListener('click', () => { CW.audio.unlock(); CW.modalCtx = '4p'; $('sticker-pop').classList.toggle('hidden'); });
   $('btn-grave4').addEventListener('click', () => { CW.audio.unlock(); if (!G.game || !G.snap) return; CW.modalCtx = '4p'; G.lastGraveSig = ''; $('grave-modal').classList.remove('hidden'); updateSpells4(); });
   $('btn-tree4').addEventListener('click', () => { CW.audio.unlock(); if (!G.game || !G.snap) return; CW.modalCtx = '4p'; G.lastTreeSig = ''; $('tree-modal').classList.remove('hidden'); updateSpells4(); });
@@ -242,7 +304,7 @@
     }
   }
   function onStart(m) {
-    G.game = m; G.snap = null; G.lastHandSig = ''; G.lastTreeSig = ''; G.lastGraveSig = ''; CW.modalCtx = '4p';
+    G.game = m; G.snap = null; G.lastHandSig = ''; G.lastEvSig = ''; G.lastTreeSig = ''; G.lastGraveSig = ''; CW.modalCtx = '4p';
     R.reset(m.you, m.mode); R.teams = !!m.teams; $('wrap4').classList.toggle('field', m.mode === 'field');
     seats(); A().resetVerdicts(); clearSpell4();
     $('tree-modal').classList.add('hidden'); $('grave-modal').classList.add('hidden');
@@ -262,7 +324,8 @@
       el.classList.toggle('dead', !m.alive.includes(pl.color)); el.classList.toggle('turn', m.turn === pl.color && !m.over);
       el.querySelector('.tm').textContent = m.turn === pl.color && !m.over && m.tl != null ? m.tl + ' с' : '';
       const souls = (m.souls && m.souls[pl.color]) || 0, gr = (m.grave && m.grave[pl.color] && m.grave[pl.color].length) || 0, hc = (m.hc && m.hc[pl.color]) || 0, cm = (m.cm && m.cm[pl.color]) || 0;
-      el.querySelector('.st4').textContent = `🔮${souls} 🃏${hc} ⚰${gr}` + (cm >= 2 ? ` 🔥×${cm}` : '');
+      const evc = (m.evc && m.evc[pl.color]) || 0;
+      el.querySelector('.st4').textContent = `🔮${souls} 🃏${hc} ⚰${gr}` + (evc ? ' 🌪' : '') + (cm >= 2 ? ` 🔥×${cm}` : '');
     }
     $('turn4').textContent = m.over ? '' : (m.turn === G.game.you ? 'Ваш ход' : 'Ходят ' + CW.NAMES4[m.turn].toLowerCase());
     if (R.selected) { const p = m.p.find((x) => x[1] === R.selected[0] && x[2] === R.selected[1] && (x[5] || x[3]) === G.game.you); if (!p || m.turn !== G.game.you) { R.selected = null; R.hints = []; } }
@@ -272,6 +335,9 @@
     } else if (G.reviveSel) {
       const myG = (m.grave && m.grave[G.game.you]) || [], owned = new Set((m.upg && m.upg[G.game.you]) || []);
       if (m.over || !myG.some((x) => x.gid === G.reviveSel.gid)) clearSpell4(); else R.spellTargets = emptyCells4(G.game.you, owned.has('necro_2'));
+    } else if (G.evSel) {
+      if (m.turn !== G.game.you || m.over || !m.evCard || m.evCard.id !== G.evSel.id) clearSpell4();
+      else if (G.evSel.type === 'ev_ufo') R.spellTargets = m.p.filter((x) => !sameTeam(x[3], G.game.you) && x[4] !== 'K').map((x) => [x[1], x[2]]);
     } else if (G.spellSel && (m.turn !== G.game.you || m.over || !(m.cards || []).some((c) => c.id === G.spellSel.id))) {
       clearSpell4();
     } else if (G.spellSel && G.spellSel.target !== 'row') {
@@ -287,6 +353,7 @@
     const [r, c] = sq;
     if (G.stickerSel) { A().send({ t: 'sticker4', r, c, code: G.stickerSel }); clearSpell4(); return; }
     if (G.sacSel) { if (R.spellTargets.some(([tr, tc]) => tr === r && tc === c)) A().send({ t: 'sacrifice4', pos: [r, c] }); clearSpell4(); return; }
+    if (G.evSel) { if (G.evSel.target === 'row' || (G.evSel.target !== 'dir' && R.spellTargets.some(([tr, tc]) => tr === r && tc === c))) A().send({ t: 'evcast4', arg: [r, c] }); clearSpell4(); return; }
     if (G.reviveSel) { if (R.spellTargets.some(([tr, tc]) => tr === r && tc === c)) A().send({ t: 'revive4', gid: G.reviveSel.gid, to: [r, c] }); clearSpell4(); return; }
     if (G.spellSel) {
       if (G.spellSel.target === 'row' || R.spellTargets.some(([tr, tc]) => tr === r && tc === c)) A().send({ t: 'spell4', id: G.spellSel.id, to: [r, c] });
@@ -303,7 +370,8 @@
   }
   $('board4').addEventListener('pointerdown', onClick);
   $('board4').addEventListener('pointermove', (e) => {
-    if (!G.spellSel || G.spellSel.target !== 'row') { R.spellHoverRow = null; return; }
+    const active = G.spellSel || G.evSel;
+    if (!active || active.target !== 'row') { R.spellHoverRow = null; return; }
     const rect = $('board4').getBoundingClientRect();
     const sq = R.cell((e.clientX - rect.left) / rect.width * R.w, (e.clientY - rect.top) / rect.height * R.h);
     R.spellHoverRow = sq ? sq[0] : null;

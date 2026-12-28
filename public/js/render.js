@@ -744,6 +744,13 @@
         const x = this.X(e[1]), y = this.Y(e[2]);
         fx.stickers.push({ x, y, icon: STICKER_ICON[e[3]] || '😀', life: 2.6, max: 2.6 });
         this.onSound('sticker');
+      } else if (kind === 'evcard') {
+        const me = this.flip ? 'b' : 'w';
+        if (e[1] === me) { this.banner('🌪 ВЫПАЛА ИВЕНТ-КАРТА!', '#ff9f43'); this.flash('#ff9f43', 0.25); this.onSound('evdrop'); }
+      } else if (kind === 'evsteal') {
+        const me = this.flip ? 'b' : 'w';
+        this.banner(e[1] === me ? '🧤 Украдена ИВЕНТ-карта!' : '🧤 У тебя украли ИВЕНТ-карту!', '#ff9f43');
+        this.flash('#c58bff', 0.3); this.onSound('steal');
       }
     }
     startScene(winner, onDone) { this.mode = 'showdown'; this.sceneT = 0; this.winner = winner; this.onSceneDone = onDone; this.onSound('fanfare'); }

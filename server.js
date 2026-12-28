@@ -153,6 +153,9 @@ async function handle(c, m) {
     case 'salvage4': if (c.game4 && !c.game4.ended) c.game4.match.salvageCard(c.col4, m.id); return;
     case 'revive4': if (c.game4 && !c.game4.ended) c.game4.match.reviveFromGrave(c.col4, m.gid, m.to); return;
     case 'craft4': if (c.game4 && !c.game4.ended) c.game4.match.craftMythic(c.col4, m.ids); return;
+    case 'evcast4': if (c.game4 && !c.game4.ended) c.game4.match.castEventCard(c.col4, m.arg); return;
+    case 'evcraft4': if (c.game4 && !c.game4.ended) c.game4.match.craftEventCard(c.col4); return;
+    case 'evsalvage4': if (c.game4 && !c.game4.ended) c.game4.match.salvageEventCard(c.col4); return;
     case 'sacrifice4': if (c.game4 && !c.game4.ended) c.game4.match.sacrificePiece(c.col4, m.pos); return;
     case 'upgrade4': if (c.game4 && !c.game4.ended) c.game4.match.buyUpgrade(c.col4, m.node); return;
     case 'gift4': if (c.game4 && !c.game4.ended) c.game4.match.giftAlly(c.col4, m.kind); return;
@@ -167,6 +170,9 @@ async function handle(c, m) {
     case 'salvage': if (c.game && !c.game.ended) { c.game.match.salvageCard(c.color, m.id); } return;
     case 'revive': if (c.game && !c.game.ended) { c.game.match.reviveFromGrave(c.color, m.gid, m.to); } return;
     case 'craft': if (c.game && !c.game.ended) { c.game.match.craftMythic(c.color, m.ids); } return;
+    case 'evcast': if (c.game && !c.game.ended) { c.game.match.castEventCard(c.color, m.arg); } return;
+    case 'evcraft': if (c.game && !c.game.ended) { c.game.match.craftEventCard(c.color); } return;
+    case 'evsalvage': if (c.game && !c.game.ended) { c.game.match.salvageEventCard(c.color); } return;
     case 'sacrifice': if (c.game && !c.game.ended) { c.game.match.sacrificePiece(c.color, m.pos); } return;
     case 'upgrade': if (c.game && !c.game.ended) { c.game.match.buyUpgrade(c.color, m.node); } return;
     case 'sticker': if (c.game && !c.game.ended) { c.game.match.sendSticker(c.color, m.r, m.c, String(m.code || '')); } return;
@@ -287,7 +293,7 @@ function startGame4(players, level, room, teams, mut) {
 function sendStart4(g, i) {
   const s = g.seats[i], col = COLORS4[i];
   send(s.client, { t: 'start4', teams: !!g.teams, mode: g.teams || null, id: g.id, you: col, players: g.seats.map((x, k) => ({ color: COLORS4[k], nick: x.nick, rating: x.rating, bot: x.bot })) });
-  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col) }));
+  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col), evCard: g.match.evCardView(col) }));
 }
 function endGame4(g) {
   g.ended = true;
@@ -367,7 +373,7 @@ function sendStart(g, col) {
   const s = g.seats[col];
   const info = (x) => ({ nick: x.nick, rating: x.rating, bot: !!x.bot });
   send(s.client, { t: 'start', id: g.id, you: col, ranked: g.ranked, mode: g.match.mode, white: info(g.seats.w), black: info(g.seats.b) });
-  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col), trojans: g.match.trojansView(col) }));
+  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col), evCard: g.match.evCardView(col), trojans: g.match.trojansView(col) }));
 }
 function rejoin(c, g) {
   for (const col of ['w', 'b']) {
@@ -425,7 +431,7 @@ setInterval(() => {
       for (const col of ['w', 'b']) {
         const s = g.seats[col];
         if (s.client && s.client.ws.open) {
-          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(col), trojans: g.match.trojansView(col) })));
+          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(col), evCard: g.match.evCardView(col), trojans: g.match.trojansView(col) })));
         }
       }
     }
@@ -442,7 +448,7 @@ setInterval(() => {
       const base = g.match.snapshot();
       g.seats.forEach((s, i) => {
         if (s.client && s.client.ws.open) {
-          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(COLORS4[i]) })));
+          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(COLORS4[i]), evCard: g.match.evCardView(COLORS4[i]) })));
         }
       });
     }

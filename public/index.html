@@ -53,7 +53,7 @@
           <button id="btn-team-cross" class="btn wide">🤝 2×2 на кресте</button>
           <button id="btn-bot" class="btn big">🤖 Против компьютера</button>
           <div class="levels" id="levels"><button data-l="1">Новичок</button><button data-l="2" class="on">Нормальный</button><button data-l="3">Гроссмейстер</button><button data-l="4">👹 Монстр</button></div>
-          <div class="mut-box" id="mut-menu"><label class="mut-ch"><input type="checkbox" data-m="turbo"> ⚡ Турбо-хаос</label><label class="mut-ch"><input type="checkbox" data-m="rich"> 🔮 Старт 10</label><label class="mut-ch"><input type="checkbox" data-m="draft"> 🃏 Драфт 3 карт</label><label class="mut-ch"><input type="checkbox" data-m="nolimit"> ∞ Без лимита руки</label><label class="mut-tt">⏱ <select id="tt-menu"><option value="20">20 с</option><option value="30" selected>30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></label></div>
+          <div class="mut-box" id="mut-menu"><label class="mut-ch"><input type="checkbox" data-m="turbo"> ⚡ Турбо-хаос</label><label class="mut-ch"><input type="checkbox" data-m="rich"> 🔮 Старт 10</label><label class="mut-ch"><input type="checkbox" data-m="draft"> 🃏 Драфт 3 карт</label><label class="mut-ch"><input type="checkbox" data-m="nolimit"> ∞ Без лимита руки</label><label class="mut-ch" title="Включить старые случайные авто-ивенты по таймеру"><input type="checkbox" data-m="classic"> 🎲 Классический рандом</label><label class="mut-tt">⏱ <select id="tt-menu"><option value="20">20 с</option><option value="30" selected>30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></label></div>
         </div>
       </div>
       <div class="grid2">
@@ -81,10 +81,10 @@
           <span>⚓ высадка в Нормандии</span><span>🪂 десант отстающему</span><span>❄ заморозка</span><span>🛡 щит</span>
           <span>🕵 перебежчик</span><span>🌪 торнадо</span><span>⭐ ход ещё раз</span><span>💣 мины</span>
           <span>🧬 эволюция фигур</span><span>⏳ сбой времени</span><span>🚗 машины и 🐕 корги</span><span>👑 король стреляет</span>
-          <span>🃏 27 карт + 3 мифика (крафт)</span><span>⚰ кладбище, рес и жертва</span>
-          <span>🔮 души и 5 веток (+Инженерия)</span><span>🔥 комбо, ветераны и стикеры</span>
-          <span>🕵 карманник, отражение, троян</span><span>🤖 босс Меха-конь и гравитация</span>
-          <span>🌑 блэкаут, бунт пешек, лава</span><span>⚙ турели, электростены, гарпун</span>
+          <span>🃏 27 карт + 3 мифика (крафт)</span><span>🌪 10 редких ИВЕНТ-карт (1 слот)</span>
+          <span>⚰ кладбище, рес и жертва</span><span>🔮 души и 5 веток (+Инженерия)</span>
+          <span>🕵 карманник крадёт ивент-карты</span><span>🧲 гравитация (сам жмёшь ⬆⬇⬅➡)</span>
+          <span>🌑 блэкаут, бунт, Нормандия</span><span>🌋 лава (анти-ничья) и Меха-конь</span>
         </div>
         <p class="tiny muted">Король не защищён шахом: побеждает тот, кто съест короля. На ход — 30 секунд (можно менять от 20 до 60 с в мутаторах).</p>
       </details>
@@ -115,7 +115,7 @@
         <div class="slot"><canvas class="mini" id="mini-w" width="72" height="72"></canvas><div><b id="slot-host">—</b><div class="tiny muted">белые · хост</div></div></div>
         <div class="slot"><canvas class="mini" id="mini-b" width="72" height="72"></canvas><div><b id="slot-guest">ждём друга…</b><div class="tiny muted">чёрные</div></div><span id="slot-ready" class="tag"></span></div>
       </div>
-      <div class="mut-box" id="mut-room"><label class="mut-ch"><input type="checkbox" data-m="turbo"> ⚡ Турбо-хаос</label><label class="mut-ch"><input type="checkbox" data-m="rich"> 🔮 Старт 10</label><label class="mut-ch"><input type="checkbox" data-m="draft"> 🃏 Драфт 3 карт</label><label class="mut-ch"><input type="checkbox" data-m="nolimit"> ∞ Без лимита руки</label><label class="mut-tt">⏱ <select id="tt-room"><option value="20">20 с</option><option value="30" selected>30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></label></div>
+      <div class="mut-box" id="mut-room"><label class="mut-ch"><input type="checkbox" data-m="turbo"> ⚡ Турбо-хаос</label><label class="mut-ch"><input type="checkbox" data-m="rich"> 🔮 Старт 10</label><label class="mut-ch"><input type="checkbox" data-m="draft"> 🃏 Драфт 3 карт</label><label class="mut-ch"><input type="checkbox" data-m="nolimit"> ∞ Без лимита руки</label><label class="mut-ch" title="Включить старые случайные авто-ивенты по таймеру"><input type="checkbox" data-m="classic"> 🎲 Классический рандом</label><label class="mut-tt">⏱ <select id="tt-room"><option value="20">20 с</option><option value="30" selected>30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></label></div>
       <button id="btn-room-main" class="btn primary big wide">Начать игру</button>
       <button id="btn-room-leave" class="btn ghost wide">Выйти из лобби</button>
     </section>
@@ -127,7 +127,7 @@
       <div class="row"><button id="btn-copy-code4" class="btn">Скопировать код</button><button id="btn-copy-link4" class="btn">Скопировать ссылку</button></div>
       <div id="room4-slots" class="slots"></div>
       <div class="levels" id="levels4"><button data-l="1">Боты: лёгкие</button><button data-l="2" class="on">нормальные</button><button data-l="3">сильные</button><button data-l="4">👹 монстры</button></div>
-      <div class="mut-box" id="mut-room4"><label class="mut-ch"><input type="checkbox" data-m="turbo"> ⚡ Турбо-хаос</label><label class="mut-ch"><input type="checkbox" data-m="rich"> 🔮 Старт 10</label><label class="mut-ch"><input type="checkbox" data-m="draft"> 🃏 Драфт 3 карт</label><label class="mut-ch"><input type="checkbox" data-m="nolimit"> ∞ Без лимита руки</label><label class="mut-tt">⏱ <select id="tt-room4"><option value="20">20 с</option><option value="30" selected>30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></label></div>
+      <div class="mut-box" id="mut-room4"><label class="mut-ch"><input type="checkbox" data-m="turbo"> ⚡ Турбо-хаос</label><label class="mut-ch"><input type="checkbox" data-m="rich"> 🔮 Старт 10</label><label class="mut-ch"><input type="checkbox" data-m="draft"> 🃏 Драфт 3 карт</label><label class="mut-ch"><input type="checkbox" data-m="nolimit"> ∞ Без лимита руки</label><label class="mut-ch" title="Включить старые случайные авто-ивенты по таймеру"><input type="checkbox" data-m="classic"> 🎲 Классический рандом</label><label class="mut-tt">⏱ <select id="tt-room4"><option value="20">20 с</option><option value="30" selected>30 с</option><option value="45">45 с</option><option value="60">60 с</option></select></label></div>
       <p class="tiny muted">Свободные места займут боты. Можно начинать, когда готовы.</p>
       <button id="btn-room4-start" class="btn primary big wide">Начать игру</button>
       <button id="btn-room4-leave" class="btn ghost wide">Выйти из лобби</button>
@@ -143,7 +143,8 @@
             <span class="label">Карты <b id="spell-count4">0/3</b> <span id="spell-uses4" class="muted"></span> <span id="spell-pity4" class="pity-tag hidden"></span> <span id="rf-badge4" class="mini-pill rf-pill hidden">🪞 Отраж.</span> <span id="emp-badge4" class="mini-pill emp-pill hidden"></span></span>
             <span id="spell-hint4" class="spell-hint hidden"></span>
             <button id="btn-spell-cancel4" class="btn tiny-btn ghost hidden" type="button">Отмена</button>
-            <button id="btn-craft4" class="btn tiny-btn" type="button" title="Слить 3 карты в мифик" disabled>✨ Крафт</button>
+            <button id="btn-craft4" class="btn tiny-btn" type="button" title="Слить 3 карты в мифик" disabled>✨ Мифик</button>
+            <button id="btn-evcraft4" class="btn tiny-btn" type="button" title="2 карты + 4 🔮 → случайная ИВЕНТ-карта в спец-слот" disabled>🌪 Ивент (2+4🔮)</button>
             <button id="btn-sticker4" class="btn tiny-btn" type="button" title="Стикер на клетку">😀</button>
             <button id="btn-grave4" class="btn tiny-btn" type="button">⚰ Кладб.</button>
             <button id="btn-tree4" class="btn tiny-btn" type="button">🌳 Прокачка</button>
@@ -153,7 +154,10 @@
             <button id="btn-gift-soul" class="btn tiny-btn" type="button">🤝 +1 🔮</button>
             <button id="btn-gift-shield" class="btn tiny-btn" type="button">🛡 Щит королю (2 🔮)</button>
           </div>
-          <div id="spell-hand4" class="spell-hand"></div>
+          <div class="hand-row">
+            <div id="ev-slot4" class="ev-slot"></div>
+            <div id="spell-hand4" class="spell-hand"></div>
+          </div>
         </div>
         <div class="verdict" id="verdict4"><div id="v4-me" class="vchip"></div><div id="v4-last" class="vchip"></div></div>
         <div class="gamebtns"><span id="turn4" class="turn"></span><button id="btn-resign4" class="btn ghost">Сдаться</button></div>
@@ -170,7 +174,7 @@
     <!-- игра -->
     <section id="screen-game" class="screen hidden">
       <div class="gamewrap">
-        <div class="pbar" id="bar-opp"><canvas class="mini" id="av-opp" width="72" height="72"></canvas><div class="pinfo"><b id="opp-name">—</b><span id="opp-meta" class="muted tiny"></span></div><div class="pbars-pills"><span id="opp-emp" class="mini-pill emp-pill hidden" title="Глушилка ЭМИ"></span><span id="opp-combo" class="combo-pill hidden"></span><span id="opp-cards" class="mini-pill" title="Карт у соперника">🃏 0</span><span id="opp-grave" class="mini-pill" title="Павшие фигуры соперника">⚰ 0</span><span id="opp-souls" class="souls-pill muted" title="Очки душ соперника">🔮 0</span></div><div id="opp-timer" class="timer"></div></div>
+        <div class="pbar" id="bar-opp"><canvas class="mini" id="av-opp" width="72" height="72"></canvas><div class="pinfo"><b id="opp-name">—</b><span id="opp-meta" class="muted tiny"></span></div><div class="pbars-pills"><span id="opp-emp" class="mini-pill emp-pill hidden" title="Глушилка ЭМИ"></span><span id="opp-combo" class="combo-pill hidden"></span><span id="opp-evc" class="mini-pill ev-pill hidden" title="У соперника спрятана ИВЕНТ-карта!">🌪</span><span id="opp-cards" class="mini-pill" title="Карт у соперника">🃏 0</span><span id="opp-grave" class="mini-pill" title="Павшие фигуры соперника">⚰ 0</span><span id="opp-souls" class="souls-pill muted" title="Очки душ соперника">🔮 0</span></div><div id="opp-timer" class="timer"></div></div>
         <div id="anom-bar" class="anom-bar hidden"></div>
         <div class="boardwrap">
           <canvas id="board" aria-label="Шахматная доска"></canvas>
@@ -182,12 +186,16 @@
             <span class="label">Карты <b id="spell-count">0/3</b> <span id="spell-uses" class="muted"></span> <span id="spell-pity" class="pity-tag hidden"></span></span>
             <span id="spell-hint" class="spell-hint hidden"></span>
             <button id="btn-spell-cancel" class="btn tiny-btn ghost hidden" type="button">Отмена</button>
-            <button id="btn-craft" class="btn tiny-btn" type="button" title="Слить 3 карты в мифическую" disabled>✨ Крафт</button>
+            <button id="btn-craft" class="btn tiny-btn" type="button" title="Слить 3 карты в мифическую" disabled>✨ Мифик</button>
+            <button id="btn-evcraft" class="btn tiny-btn" type="button" title="2 карты + 4 🔮 → случайная ИВЕНТ-карта в спец-слот" disabled>🌪 Ивент (2+4🔮)</button>
             <button id="btn-sticker" class="btn tiny-btn" type="button" title="Бросить стикер на клетку">😀</button>
             <button id="btn-grave" class="btn tiny-btn" type="button">⚰ Кладб.</button>
             <button id="btn-tree" class="btn tiny-btn" type="button">🌳 Прокачка</button>
           </div>
-          <div id="spell-hand" class="spell-hand"></div>
+          <div class="hand-row">
+            <div id="ev-slot" class="ev-slot"></div>
+            <div id="spell-hand" class="spell-hand"></div>
+          </div>
         </div>
         <div class="verdict" id="verdict"><div id="v-me" class="vchip"></div><div id="v-opp" class="vchip"></div></div>
         <div class="movelist" id="movelist" aria-label="Ходы"></div>
@@ -255,6 +263,14 @@
     <button type="button" data-s="f">🇫</button>
     <button type="button" data-s="fire">🔥</button>
     <button type="button" data-s="clap">👏</button>
+  </div>
+  <div id="grav-pop" class="grav-pop hidden">
+    <span class="tiny muted" style="font-weight:700">Направление:</span>
+    <button type="button" data-d="up" title="Вверх">⬆</button>
+    <button type="button" data-d="down" title="Вниз">⬇</button>
+    <button type="button" data-d="left" title="Влево">⬅</button>
+    <button type="button" data-d="right" title="Вправо">➡</button>
+    <button type="button" id="btn-grav-close" class="g-x" title="Отмена">✕</button>
   </div>
   <div id="toast" class="toast hidden"></div>
 </div>

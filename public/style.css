@@ -216,3 +216,27 @@ a { color:var(--accent); }
 .award-row span.aw-who { color:var(--gold); font-weight:700; }
 .award-row span.aw-d { color:var(--muted); font-size:12px; }
 #spellbar4 { width:min(100%, 900px, calc((100vh - 290px) * 1.6)); }
+
+/* v4: отдельный слот ИВЕНТ-карты, крафт ивентов, выбор направления гравитации */
+.hand-row { display:flex; gap:8px; align-items:stretch; }
+.hand-row .spell-hand { flex:1; min-width:0; }
+.ev-slot { flex:0 0 132px; display:flex; align-items:stretch; border-right:1px dashed var(--line); padding-right:8px; }
+.ev-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; border:1px dashed rgba(255,140,80,.38); border-radius:12px; padding:6px 5px; font-size:10.5px; color:var(--muted); line-height:1.2; background:rgba(255,90,40,.05); }
+.ev-empty b { color:#ffbe88; font-size:11px; }
+.ecard-wrap { position:relative; flex:1; display:flex; }
+.ecard { flex:1; width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:2px; background:linear-gradient(150deg, rgba(255,95,45,.32), rgba(190,45,155,.32)); border:1.5px solid #ff9f43; border-radius:12px; padding:8px 24px 7px 9px; color:#fff; cursor:pointer; font:inherit; text-align:left; box-shadow:0 0 14px rgba(255,120,50,.32); transition:transform .08s, border-color .15s; animation:evpulse 2.2s ease-in-out infinite; }
+.ecard:hover:not(:disabled) { transform:translateY(-2px); border-color:#ffd23c; }
+.ecard.active { border-color:#ffd23c; box-shadow:0 0 0 2px rgba(255,210,60,.55), 0 0 18px rgba(255,120,50,.55); animation:none; }
+.ecard:disabled { opacity:.48; cursor:not-allowed; animation:none; box-shadow:none; }
+.ecard .si { font-size:20px; line-height:1; }
+.ecard .sn { font-size:12px; font-weight:900; color:#ffe29a; line-height:1.15; }
+.ecard .sd { font-size:10px; color:rgba(255,255,255,.82); line-height:1.15; }
+.ecard .scost { font-size:10.5px; font-weight:800; color:#ead6ff; margin-top:auto; }
+@keyframes evpulse { 0%,100% { box-shadow:0 0 10px rgba(255,110,45,.25); } 50% { box-shadow:0 0 18px rgba(255,170,60,.55); } }
+.ev-pill { background:rgba(255,110,50,.28); border-color:#ff9f43; color:#ffe29a; animation:evpulse 1.8s ease-in-out infinite; }
+#btn-evcraft.ready, #btn-evcraft4.ready { border-color:#ff9f43; color:#ffe29a; background:rgba(255,120,45,.25); box-shadow:0 0 0 2px rgba(255,159,67,.35); }
+.grav-pop { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#16260f; border:1.5px solid #ffd23c; border-radius:999px; padding:7px 12px; display:flex; align-items:center; gap:6px; z-index:36; box-shadow:0 12px 32px rgba(0,0,0,.65); }
+.grav-pop button { background:rgba(255,210,60,.14); border:1px solid rgba(255,210,60,.5); border-radius:50%; width:40px; height:40px; font-size:20px; cursor:pointer; color:#fff; }
+.grav-pop button:hover { transform:scale(1.1); background:rgba(255,210,60,.3); }
+.grav-pop button.g-x { background:transparent; border-color:var(--line); font-size:16px; width:34px; height:34px; color:var(--muted); }
+@media (max-width:520px) { .hand-row { flex-direction:column; } .ev-slot { flex:none; border-right:0; border-bottom:1px dashed var(--line); padding-right:0; padding-bottom:8px; } }

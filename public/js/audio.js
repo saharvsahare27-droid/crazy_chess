@@ -84,6 +84,7 @@
     sticker: () => { tone(660, 0.07, 'sine', 0.08, 990); },
     turret: () => { noise(0.08, 0.2, 6000); tone(1500, 0.08, 'square', 0.08, 300); },
     lava: () => { noise(0.9, 0.28, 350); tone(75, 0.8, 'sawtooth', 0.1, 40); },
+    evdrop: () => { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.28, 'sawtooth', 0.08, null, i * 0.06)); noise(0.25, 0.06, 7000, 0.2); },
   };
   window.CW = Object.assign(window.CW || {}, {
     audio: {

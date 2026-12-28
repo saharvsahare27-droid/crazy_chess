@@ -26,7 +26,7 @@
       this.pieces = new Map(); this.parts = []; this.rings = []; this.texts = []; this.trails = []; this.decals = []; this.boats = []; this.chutes = [];
       this.mines = []; this.stars = []; this.frozen = []; this.shields = []; this.strikes = []; this.bolts = []; this.alive = ['r', 'b', 'y', 'g'];
       this.selected = null; this.hints = []; this.last = null; this.navy = null; this.bannerO = null; this.flashA = 0; this.flashC = '#fff'; this.shake = 0; this.pulse = 0; this.t = 0; this.turn = 'r';
-      this.cars = []; this.bombs = []; this.stickers = []; this.spellTargets = []; this.spellColor = '#ffd23c'; this.spellHoverRow = null; this.spellAoe = null; this.totems = {};
+      this.cars = []; this.bombs = []; this.planes = []; this.grav = null; this.stickers = []; this.spellTargets = []; this.spellColor = '#ffd23c'; this.spellHoverRow = null; this.spellAoe = null; this.totems = {};
     }
     // логические (строка, столбец), в том числе дробные -> пиксели
     pt(ur, uc) {
@@ -58,7 +58,9 @@
       this.mines = m.m; this.stars = m.y; this.frozen = m.z.map(([r, c, left]) => ({ r, c, left })); this.shields = m.h.map(([r, c, left]) => ({ r, c, left }));
       this.strikes = m.k.map(([type, r, c, left, total]) => ({ type, r, c, left, total }));
       this.cars = (m.c || []).map(([x, row, d]) => ({ x, row, d }));
+      this.planes = (m.a || []).map(([x, row, d]) => ({ x, row, d }));
       this.bombs = (m.b || []).map(([r, c, left]) => ({ r, c, left }));
+      this.grav = m.grav || null;
       this.totems = m.tot || {};
       for (const e of m.ev) this.event(e);
     }
@@ -144,6 +146,12 @@
       else if (kind === 'veteran') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 54, '#ffd23c', 0.6, 5); this.onSound('upgrade'); }
       else if (kind === 'gift') { this.banner(e[3] === 'shield' ? `🤝 ${NAMES[e[1]]} подарили щит ${NAMES[e[2]]}!` : `🤝 ${NAMES[e[1]]} передали 1 🔮 ${NAMES[e[2]]}!`, '#8fd14f'); this.onSound('sparkle'); }
       else if (kind === 'sticker') { const [x, y] = this.pt(e[2], e[1]); this.stickers.push({ x, y, icon: STICKER_ICON[e[3]] || '😀', life: 2.6, max: 2.6 }); this.onSound('sticker'); }
+      else if (kind === 'evcard') { if (e[1] === this.me) { this.banner('🌪 ВЫПАЛА ИВЕНТ-КАРТА!', '#ff9f43'); this.flash('#ff9f43', 0.25); this.onSound('evdrop'); } }
+      else if (kind === 'evsteal') { this.banner(`🧤 ${NAMES[e[1]]} стащили ИВЕНТ-карту!`, '#ff9f43'); this.onSound('steal'); }
+      else if (kind === 'plane') { this.banner('✈ ВОЗДУШНЫЙ УДАР!', '#ff6a4d'); this.onSound('plane'); }
+      else if (kind === 'risen') { this.banner('☠ ВОССТАНИЕ МЕРТВЕЦОВ!', '#7affb2'); this.onSound('revive'); }
+      else if (kind === 'gravwarn') { const lbl = { up: 'ВВЕРХ ⬆', down: 'ВНИЗ ⬇', left: 'ВЛЕВО ⬅', right: 'ВПРАВО ➡' }[e[1]] || e[1]; this.banner(`🧲 ГРАВИТАЦИЯ: ${lbl}!`, '#ffd23c'); this.onSound('gravity'); }
+      else if (kind === 'gravity') { this.shake = Math.max(this.shake, 0.45); this.onSound('gravity'); }
     }
     update(dt) {
       this.t += dt; this.shake = Math.max(0, this.shake - dt); this.flashA = Math.max(0, this.flashA - dt * 1.6);
@@ -152,6 +160,7 @@
       this.parts = this.parts.filter((q) => q.life > 0);
       for (const arr of ['rings', 'texts', 'trails', 'decals', 'bolts', 'stickers']) { for (const o of this[arr]) o.life -= dt; this[arr] = this[arr].filter((o) => o.life > 0); }
       for (const c of this.cars) c.x += c.d * 8 * dt;
+      for (const pl of this.planes) pl.x += pl.d * 7 * dt;
       for (const b of this.bombs) b.left -= dt;
       for (const b of this.boats) b.t += dt; this.boats = this.boats.filter((b) => b.t < b.dur + 0.5);
       for (const k of this.strikes) k.left -= dt;
@@ -211,6 +220,21 @@
       for (const car of this.cars) {
         const [x, y] = this.pt(car.row + 0.5, car.x);
         rrect(ctx, x - 38, y - 18, 76, 36, 12, '#fafafa', '#222', 2); rrect(ctx, x - 12, y - 13, 24, 26, 6, '#1a1a22');
+      }
+      for (const pl of this.planes) {
+        const [x, y] = this.pt(pl.row + 0.5, pl.x), fd = this.flip ? -pl.d : pl.d;
+        ctx.save(); ctx.translate(x, y - 18); ctx.scale(fd, 1);
+        ellipse(ctx, 0, 0, 42, 10, '#9aa5b3');
+        poly(ctx, [[-4, 3], [-20, 30], [-6, 30], [16, 4]], '#7d8896', '#2b3038', 1.8);
+        poly(ctx, [[-4, -3], [-20, -28], [-6, -28], [16, -4]], '#8b95a3', '#2b3038', 1.8);
+        ellipse(ctx, 18, -3, 10, 5, '#7fd0ff'); ctx.restore();
+      }
+      if (this.grav) {
+        const dir = this.grav[0], ang = dir === 'right' ? 0 : dir === 'down' ? Math.PI / 2 : dir === 'left' ? Math.PI : -Math.PI / 2;
+        ctx.save(); ctx.translate(this.w / 2, this.h / 2); ctx.rotate(ang); ctx.globalAlpha = 0.72;
+        const sh = Math.sin(this.t * 14) * 14;
+        for (const off of [-100, 0, 100]) { ctx.save(); ctx.translate(off + sh, 0); poly(ctx, [[-20, -26], [22, 0], [-20, 26], [-8, 0]], '#ffd23c', '#000', 3); ctx.restore(); }
+        ctx.restore();
       }
       for (const f of this.frozen) { const [x, y] = this.sq(f.r, f.c); ctx.save(); ctx.globalAlpha = Math.min(1, f.left / 2) * 0.9; rrect(ctx, x - S * 0.4, y - S * 0.44, S * 0.8, S * 0.88, 9, 'rgba(160,220,255,.55)', '#e9f9ff', 2); line(ctx, x - 12, y - 14, x + 2, y + 2, 'rgba(255,255,255,.8)', 1.5); line(ctx, x + 2, y + 2, x + 14, y - 6, 'rgba(255,255,255,.8)', 1.5); ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('❄', x + S * 0.26, y - S * 0.26); ctx.restore(); }
       for (const h of this.shields) { const [x, y] = this.sq(h.r, h.c), a = Math.min(1, h.left / 2), pr = 1 + 0.04 * Math.sin(this.t * 6); ctx.save(); ctx.globalAlpha = 0.9 * a; ctx.translate(x, y - 2); ctx.scale(pr, pr); const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 28); g.addColorStop(0, 'rgba(120,220,255,.05)'); g.addColorStop(1, 'rgba(120,220,255,.45)'); circle(ctx, 0, 0, 28, g, 'rgba(190,240,255,.95)', 2); ctx.restore(); }
