@@ -154,6 +154,8 @@ async function handle(c, m) {
     case 'start': return startRoom(c);
     case 'move': if (c.game && !c.game.ended) { c.game.match.tryMove(c.color, m.f, m.to); } return;
     case 'resign': if (c.game && !c.game.ended) c.game.match.resign(c.color); return;
+    case 'spell': if (c.game && !c.game.ended) { c.game.match.castSpell(c.color, m.id, m.to); } return;
+    case 'upgrade': if (c.game && !c.game.ended) { c.game.match.buyUpgrade(c.color, m.node); } return;
     case 'top': return send(c, { t: 'top', list: store.top(20) });
     case 'profile': return send(c, { t: 'profile', user: me(c), recent: c.guest ? [] : store.recent(c.nick) });
     default:
@@ -343,7 +345,7 @@ function sendStart(g, col) {
   const s = g.seats[col];
   const info = (x) => ({ nick: x.nick, rating: x.rating, bot: !!x.bot });
   send(s.client, { t: 'start', id: g.id, you: col, ranked: g.ranked, mode: g.match.mode, white: info(g.seats.w), black: info(g.seats.b) });
-  send(s.client, g.match.snapshot());
+  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col) }));
 }
 function rejoin(c, g) {
   for (const col of ['w', 'b']) {
@@ -396,8 +398,13 @@ setInterval(() => {
     g.match.update(dt);
     g.tick++;
     if (g.tick % 2 === 0 || g.match.over) {
-      const snap = JSON.stringify(g.match.snapshot());
-      for (const col of ['w', 'b']) { const s = g.seats[col]; if (s.client && s.client.ws.open) s.client.ws.send(snap); }
+      const base = g.match.snapshot();
+      for (const col of ['w', 'b']) {
+        const s = g.seats[col];
+        if (s.client && s.client.ws.open) {
+          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(col) })));
+        }
+      }
     }
     if (g.match.over) endGame(g);
   }

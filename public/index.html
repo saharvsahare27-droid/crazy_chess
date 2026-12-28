@@ -80,6 +80,7 @@
           <span>⚓ высадка в Нормандии</span><span>🪂 десант отстающему</span><span>❄ заморозка</span><span>🛡 щит</span>
           <span>🕵 перебежчик</span><span>🌪 торнадо</span><span>⭐ ход ещё раз</span><span>💣 мины</span>
           <span>🧬 эволюция фигур</span><span>⏳ сбой времени</span><span>🚗 машины и 🐕 корги</span><span>👑 король стреляет</span>
+          <span>🃏 карты за ход пешкой</span><span>🔮 души и дерево прокачки</span>
         </div>
         <p class="tiny muted">Король не защищён шахом: побеждает тот, кто съест короля. На ход — 15 секунд, иначе ход делается случайно.</p>
       </details>
@@ -146,12 +147,21 @@
     <!-- игра -->
     <section id="screen-game" class="screen hidden">
       <div class="gamewrap">
-        <div class="pbar" id="bar-opp"><canvas class="mini" id="av-opp" width="72" height="72"></canvas><div class="pinfo"><b id="opp-name">—</b><span id="opp-rating" class="muted"></span></div><div id="opp-timer" class="timer"></div></div>
+        <div class="pbar" id="bar-opp"><canvas class="mini" id="av-opp" width="72" height="72"></canvas><div class="pinfo"><b id="opp-name">—</b><span id="opp-rating" class="muted"></span></div><span id="opp-souls" class="souls-pill muted" title="Очки душ соперника">🔮 0</span><div id="opp-timer" class="timer"></div></div>
         <div class="boardwrap">
           <canvas id="board" aria-label="Шахматная доска"></canvas>
           <div id="board-hint" class="board-hint hidden"></div>
         </div>
-        <div class="pbar" id="bar-me"><canvas class="mini" id="av-me" width="72" height="72"></canvas><div class="pinfo"><b id="me-name">—</b><span id="me-rating" class="muted"></span></div><div id="me-timer" class="timer"></div></div>
+        <div class="pbar" id="bar-me"><canvas class="mini" id="av-me" width="72" height="72"></canvas><div class="pinfo"><b id="me-name">—</b><span id="me-rating" class="muted"></span></div><span id="me-souls" class="souls-pill" title="Очки душ">🔮 0</span><div id="me-timer" class="timer"></div></div>
+        <div class="spellbar" id="spellbar">
+          <div class="spellhead">
+            <span class="label">Карты <b id="spell-count">0/3</b> <span id="spell-uses" class="muted"></span></span>
+            <span id="spell-hint" class="spell-hint hidden"></span>
+            <button id="btn-spell-cancel" class="btn tiny-btn ghost hidden" type="button">Отмена</button>
+            <button id="btn-tree" class="btn tiny-btn" type="button">🌳 Прокачка</button>
+          </div>
+          <div id="spell-hand" class="spell-hand"></div>
+        </div>
         <div class="verdict" id="verdict"><div id="v-me" class="vchip"></div><div id="v-opp" class="vchip"></div></div>
         <div class="movelist" id="movelist" aria-label="Ходы"></div>
         <div class="gamebtns">
@@ -169,6 +179,17 @@
       <div id="res4-sub" class="muted"></div>
       <ol id="res4-places" class="places"></ol>
       <div class="row"><button id="res4-again" class="btn primary">Ещё раз</button><button id="res4-menu" class="btn">В меню</button></div>
+    </div>
+  </div>
+  <div id="tree-modal" class="modal hidden">
+    <div class="modal-card tree-card">
+      <div class="tree-top">
+        <h2>🌳 Дерево прокачки</h2>
+        <span id="tree-souls" class="souls-pill">🔮 0</span>
+        <button id="btn-tree-close" class="icon" type="button" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="tree-grid" class="tree-grid"></div>
+      <p class="tiny muted" style="margin:10px 0 0">Души дают за убийство фигур: пешка — 1, конь/слон — 3, ладья — 5, ферзь — 9.</p>
     </div>
   </div>
   <div id="result" class="modal hidden">

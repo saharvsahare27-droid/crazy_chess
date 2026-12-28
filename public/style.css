@@ -112,3 +112,40 @@ a { color:var(--accent); }
 .seat4[data-team="B"] { box-shadow: inset 0 -3px 0 rgba(100,150,255,.7); }
 
 .boardwrap.field { aspect-ratio:16/10; width:min(100%, 900px, calc((100vh - 290px) * 1.6)); }
+
+/* карты заклинаний и дерево прокачки */
+.souls-pill { background:rgba(197,139,255,.18); border:1px solid rgba(197,139,255,.45); color:#ead6ff; border-radius:999px; padding:4px 10px; font-weight:800; font-size:13px; white-space:nowrap; }
+.souls-pill.muted { opacity:.7; background:rgba(255,255,255,.06); border-color:var(--line); color:var(--muted); }
+.spellbar { width:min(100%, calc(100vh - 290px), 680px); min-width:280px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+.spellhead { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.spellhead .label { flex:1; }
+.spell-hint { font-size:12.5px; color:var(--gold); font-weight:700; }
+.btn.tiny-btn { padding:6px 12px; font-size:13px; border-radius:10px; }
+#btn-tree.can-buy { border-color:var(--gold); color:var(--gold); box-shadow:0 0 0 2px rgba(255,210,60,.28); animation:pop .35s ease-out; }
+.spell-hand { display:flex; gap:8px; overflow-x:auto; min-height:58px; align-items:stretch; }
+.spell-empty { color:var(--muted); font-size:13px; display:flex; align-items:center; padding:4px 2px; }
+.scard { flex:0 0 118px; display:flex; flex-direction:column; align-items:flex-start; gap:2px; background:linear-gradient(160deg, rgba(255,255,255,.11), rgba(0,0,0,.22)); border:1px solid var(--line); border-radius:12px; padding:8px 9px; color:var(--text); cursor:pointer; font:inherit; text-align:left; transition:transform .08s, border-color .15s; }
+.scard:hover:not(:disabled) { transform:translateY(-2px); border-color:var(--gold); }
+.scard.active { border-color:var(--gold); box-shadow:0 0 0 2px rgba(255,210,60,.4); background:rgba(255,210,60,.16); }
+.scard:disabled { opacity:.45; cursor:not-allowed; }
+.scard .si { font-size:20px; line-height:1; }
+.scard .sn { font-size:12.5px; font-weight:800; line-height:1.15; }
+.scard .st { font-size:10.5px; color:var(--muted); margin-top:auto; }
+.tree-card { min-width:min(94vw, 720px); max-width:760px; max-height:90vh; overflow-y:auto; text-align:left; }
+.tree-top { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.tree-top h2 { margin:0; flex:1; }
+.tree-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+@media (max-width:680px) { .tree-grid { grid-template-columns:1fr; } }
+.tbranch { background:rgba(0,0,0,.22); border:1px solid var(--line); border-radius:14px; padding:12px; display:flex; flex-direction:column; align-items:stretch; }
+.tbranch h3 { margin:0 0 10px; text-align:center; font-size:14px; }
+.tconn { width:3px; height:14px; background:var(--line); margin:0 auto; border-radius:2px; }
+.tconn.on { background:var(--accent); }
+.tnode { width:100%; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:12px; padding:10px; color:var(--text); cursor:pointer; font:inherit; text-align:left; display:flex; flex-direction:column; gap:4px; transition:border-color .15s, background .15s; }
+.tnode:hover:not(:disabled) { border-color:var(--gold); background:rgba(255,210,60,.12); }
+.tnode.owned { border-color:var(--accent); background:rgba(143,209,79,.16); cursor:default; }
+.tnode.avail { border-color:var(--gold); }
+.tnode:disabled:not(.owned) { opacity:.5; cursor:not-allowed; }
+.tnode .tn-head { display:flex; justify-content:space-between; gap:6px; align-items:center; font-weight:800; font-size:13.5px; }
+.tnode .tn-cost { font-size:12px; color:#ead6ff; }
+.tnode.owned .tn-cost { color:var(--accent); }
+.tnode .tn-desc { font-size:12px; color:var(--muted); line-height:1.25; }

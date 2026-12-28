@@ -284,6 +284,7 @@
       this.planes = []; this.strikes = []; this.frozen = []; this.stars = []; this.shields = []; this.mines = []; this.fx = null; this.initFx();
       this.parts = []; this.last = null; this.selected = null; this.hints = []; this.turn = 'w';
       this.t = 0; this.shake = 0; this.mode = 'board'; this.sceneT = 0; this.winner = null; this.onSound = () => {}; this.onRate = () => {}; this.onSceneDone = null;
+      this.spellTargets = []; this.spellColor = '#ff6a4d'; this.totems = { w: false, b: false };
       this.resize();
     }
     resize() {
@@ -304,6 +305,7 @@
       this.obst = []; this.items = []; this.cars = []; this.corgis = []; this.shots = []; this.guns = []; this.bombs = [];
       this.parts = []; this.last = null; this.selected = null; this.hints = []; this.mode = 'board'; this.winner = null; this.turn = 'w';
       this.planes = []; this.strikes = []; this.initFx();
+      this.spellTargets = []; this.totems = { w: false, b: false };
     }
     X(u) { return this.flip ? W - u * S : u * S; }
     Y(u) { return this.flip ? W - u * S : u * S; }
@@ -343,6 +345,7 @@
       this.mines = (m.m || []).map(([r, c]) => ({ r, c }));
       this.planes = (m.a || []).map(([x, row, d]) => ({ x, row, d }));
       this.strikes = (m.k || []).map(([type, r, c, left, total]) => ({ type, r, c, left, total }));
+      this.totems = m.tot || { w: false, b: false };
       for (const e of m.ev || []) this.event(e);
     }
     event(e) {
@@ -478,6 +481,29 @@
           fx.badges.push({ x: x + 26, y: y - 26, text: '!', col: '#5cbf3a', life: 1.8, max: 1.8 });
           this.float(x, y - 54, 'Отличный ход', '#9cf27a', 20); this.onSound('great');
         }
+      } else if (kind === 'card') {
+        const me = this.flip ? 'b' : 'w';
+        if (e[1] === me) { this.banner('🃏 Новая карта заклинания!', '#ffd23c'); this.onSound('sparkle'); }
+      } else if (kind === 'cardfull') {
+        const me = this.flip ? 'b' : 'w';
+        if (e[1] === me) this.float(W / 2, W - 46, 'Рука заполнена!', '#ff9a6b', 18);
+      } else if (kind === 'soul') {
+        this.float(this.X(e[1]), this.Y(e[2]) - 36, `+${e[4]} 🔮`, '#d9a6ff', 19);
+      } else if (kind === 'upg') {
+        const me = this.flip ? 'b' : 'w';
+        this.banner(e[1] === me ? '🌳 Прокачка изучена!' : '🌳 Соперник прокачался!', e[1] === me ? '#8fd14f' : '#c58bff');
+        this.onSound('upgrade');
+      } else if (kind === 'totem') {
+        const x = this.X(e[1]), y = this.Y(e[2]);
+        this.ring(x, y, 110, 'rgba(255,220,90,.95)', 0.9, 8);
+        this.burst(x, y, 40, ['#ffd23c', '#fff6b0', '#fff'], 380, 6);
+        this.flash('#ffd23c', 0.45);
+        this.banner('🛡 ТОТЕМ СПАС КОРОЛЯ!', '#ffd23c');
+        this.onSound('bonus');
+      } else if (kind === 'bonusready') {
+        const me = this.flip ? 'b' : 'w';
+        if (e[1] === me) this.banner('⏳ После хода будет ещё один!', '#7ad9ff');
+        this.onSound('warp');
       }
     }
     startScene(winner, onDone) { this.mode = 'showdown'; this.sceneT = 0; this.winner = winner; this.onSceneDone = onDone; this.onSound('fanfare'); }
@@ -583,7 +609,14 @@
         g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, tr.cap ? `rgba(255,120,80,${0.55 * a})` : `rgba(255,255,255,${0.4 * a})`);
         ctx.strokeStyle = g; ctx.lineWidth = 16 * a + 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
       }
-      for (const p of list) { if (p.hideUntil && this.t < p.hideUntil) continue; drawPiece(ctx, p.kind, p.color, p.x, p.y, S * 0.92, { lift: p.lift }); }
+      for (const p of list) {
+        if (p.hideUntil && this.t < p.hideUntil) continue;
+        if (p.kind === 'K' && this.totems && this.totems[p.color]) {
+          ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1 + 0.06 * Math.sin(this.t * 5), 1 + 0.06 * Math.sin(this.t * 5));
+          circle(ctx, 0, 0, S * 0.47, 'rgba(255,210,60,.18)', '#ffd23c', 3); ctx.restore();
+        }
+        drawPiece(ctx, p.kind, p.color, p.x, p.y, S * 0.92, { lift: p.lift });
+      }
       for (const d of this.corgis) drawCorgi(ctx, this.X(d.x), this.Y(d.row + 0.5), this.flip ? -d.d : d.d, d.ph);
       for (const g of this.guns) {
         const s = this.pieces.get(g.sid); if (!s) continue;
@@ -672,6 +705,17 @@
       for (const [r, c] of this.hints) {
         const x = this.X(c + 0.5), y = this.Y(r + 0.5), occupied = [...this.pieces.values()].some((p) => p.r === r && p.c === c);
         if (occupied) circle(ctx, x, y, S / 2 - 4, null, 'rgba(220,50,40,.75)', 5); else circle(ctx, x, y, 10, 'rgba(20,20,20,.3)');
+      }
+      if (this.spellTargets && this.spellTargets.length) {
+        const col = this.spellColor || '#ff6a4d';
+        const many = this.spellTargets.length > 16;
+        const al = (many ? 0.16 : 0.25) + 0.1 * Math.sin(this.t * 8);
+        for (const [r, c] of this.spellTargets) {
+          const x = this.X(c + 0.5) - S / 2, y = this.Y(r + 0.5) - S / 2;
+          ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = al; ctx.fillRect(x, y, S, S);
+          ctx.globalAlpha = many ? 0.65 : 0.95; ctx.strokeStyle = col; ctx.lineWidth = many ? 2 : 3; ctx.strokeRect(x + 2, y + 2, S - 4, S - 4);
+          ctx.restore();
+        }
       }
     }
   }
