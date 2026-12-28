@@ -5,6 +5,7 @@
   const N = 14, S = 50, W = N * S;
   const COL = { r: '#ff6b5a', b: '#5a8dff', y: '#ffd23c', g: '#6bd44f' };
   const NAMES = { r: 'Красные', b: 'Синие', y: 'Жёлтые', g: 'Зелёные' };
+  const STICKER_ICON = { skull: '💀', clown: '🤡', f: '🇫', fire: '🔥', clap: '👏' };
   const rand = (a, b) => a + Math.random() * (b - a);
   const valid = (r, c) => r >= 0 && c >= 0 && r < N && c < N && !((r < 3 || r > 10) && (c < 3 || c > 10));
   const pcol = (c) => (c === 'b' ? 'u' : c);
@@ -25,6 +26,7 @@
       this.pieces = new Map(); this.parts = []; this.rings = []; this.texts = []; this.trails = []; this.decals = []; this.boats = []; this.chutes = [];
       this.mines = []; this.stars = []; this.frozen = []; this.shields = []; this.strikes = []; this.bolts = []; this.alive = ['r', 'b', 'y', 'g'];
       this.selected = null; this.hints = []; this.last = null; this.navy = null; this.bannerO = null; this.flashA = 0; this.flashC = '#fff'; this.shake = 0; this.pulse = 0; this.t = 0; this.turn = 'r';
+      this.cars = []; this.bombs = []; this.stickers = []; this.spellTargets = []; this.spellColor = '#ffd23c'; this.spellHoverRow = null; this.spellAoe = null; this.totems = {};
     }
     // логические (строка, столбец), в том числе дробные -> пиксели
     pt(ur, uc) {
@@ -47,14 +49,17 @@
     applySnap(m) {
       this.turn = m.turn; this.alive = m.alive;
       const seen = new Set();
-      for (const [id, r, c, color, kind, ctl] of m.p) {
+      for (const [id, r, c, color, kind, ctl, rev, kills, berserk] of m.p) {
         seen.add(id); const [x, y] = this.sq(r, c); let p = this.pieces.get(id);
         if (!p) { p = { x, y, s: 0.2 }; this.pieces.set(id, p); }
-        Object.assign(p, { r, c, color, kind, ctl: ctl || color, tx: x, ty: y });
+        Object.assign(p, { r, c, color, kind, ctl: ctl || color, tx: x, ty: y, revived: !!rev, kills: kills || 0, berserk: !!berserk });
       }
       for (const id of [...this.pieces.keys()]) if (!seen.has(id)) this.pieces.delete(id);
       this.mines = m.m; this.stars = m.y; this.frozen = m.z.map(([r, c, left]) => ({ r, c, left })); this.shields = m.h.map(([r, c, left]) => ({ r, c, left }));
       this.strikes = m.k.map(([type, r, c, left, total]) => ({ type, r, c, left, total }));
+      this.cars = (m.c || []).map(([x, row, d]) => ({ x, row, d }));
+      this.bombs = (m.b || []).map(([r, c, left]) => ({ r, c, left }));
+      this.totems = m.tot || {};
       for (const e of m.ev) this.event(e);
     }
     event(e) {
@@ -72,7 +77,9 @@
       } else if (kind === 'inherit') {
         const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 34, 'rgba(255,255,255,.85)', 0.5, 3); this.burst(x, y, 6, [COL[e[3]], '#fff'], 120, 3);
       } else if (kind === 'out') {
-        this.banner(`${NAMES[e[1]]} выбыли!` + (this.teams ? ' Армию забирает союзник' : ''), COL[e[1]]); this.flash(COL[e[1]], 0.3); this.shake = 0.4; this.onSound('boom');
+        const ally = this.layout === 'field' ? { r: 'b', b: 'r', y: 'g', g: 'y' }[e[1]] : { r: 'y', y: 'r', b: 'g', g: 'b' }[e[1]];
+        const hasAlly = this.teams && this.alive.includes(ally);
+        this.banner(`${NAMES[e[1]]} выбыли!` + (hasAlly ? ' Армию забирает союзник' : ''), COL[e[1]]); this.flash(COL[e[1]], 0.3); this.shake = 0.4; this.onSound('boom');
       } else if (kind === 'boom') {
         const [x, y] = this.pt(e[2], e[1]); this.burst(x, y, 44, ['#ff8c1e', '#ffdc50', '#5a5a5a', '#e63c1e'], 340, 7); this.shake = 0.3; this.ring(x, y, 90, 'rgba(255,170,60,.9)', 0.5, 6); this.decals.push({ x, y, r: 40, life: 6, max: 6 }); this.onSound('boom');
       } else if (kind === 'hit') {
@@ -112,13 +119,40 @@
       } else if (kind === 'streak') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 70, 'rgba(255,150,50,.95)', 0.8, 6); this.burst(x, y, 26, ['#ffb347', '#ff6a3c', '#ffe08a'], 300, 5); this.banner('🔥 СЕРИЯ — король под щитом!', '#ffb347'); this.onSound('bonus');
       } else if (kind === 'timeout') { this.onSound('timeout'); this.float(this.w / 2, 40, `${NAMES[e[1]]}: время вышло!`, COL[e[1]], 18); }
       else if (kind === 'bonus') { /* звук сыгран */ }
+      else if (kind === 'card') { if (e[1] === this.me) { this.banner('🃏 Новая карта!', '#ffd23c'); this.onSound('sparkle'); } }
+      else if (kind === 'cardfull') { if (e[1] === this.me) this.float(this.w / 2, this.h - 32, 'Рука заполнена!', '#ff9a6b', 16); }
+      else if (kind === 'soul') { const [x, y] = this.pt(e[2], e[1]); this.float(x, y - 30, `+${e[4]} 🔮`, '#d9a6ff', 16); }
+      else if (kind === 'upg') { this.banner(e[1] === this.me ? '🌳 Прокачка изучена!' : `${NAMES[e[1]]} прокачались!`, COL[e[1]]); this.onSound('upgrade'); }
+      else if (kind === 'totem') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 70, '#ffd23c', 0.8, 6); this.banner('🛡 ТОТЕМ СПАС КОРОЛЯ!', '#ffd23c'); this.onSound('bonus'); }
+      else if (kind === 'bonusready') { if (e[1] === this.me) this.banner('⏳ Ход ещё раз!', '#7ad9ff'); this.onSound('warp'); }
+      else if (kind === 'revive') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 54, '#5affa0', 0.6, 5); this.burst(x, y, 18, ['#5affa0', '#fff'], 180, 4); this.onSound('revive'); }
+      else if (kind === 'salvage') { if (e[1] === this.me) { this.float(this.w / 2, this.h - 32, `+${e[2] || 1} 🔮 за карту`, '#d9a6ff', 16); this.onSound('salvage'); } }
+      else if (kind === 'sacrifice') { const [x, y] = this.pt(e[2], e[1]); this.burst(x, y, 18, ['#ff453a', '#c58bff'], 200, 4); this.onSound('sacrifice'); }
+      else if (kind === 'combo') { if (e[1] === this.me) { this.banner(`🔥 КОМБО ×${e[2]}!`, '#ff9f43'); this.onSound('combo'); } }
+      else if (kind === 'car') { this.banner('🚗 БОЛИД!', '#ff8a5c'); this.onSound('car'); }
+      else if (kind === 'swap') { const [x, y] = this.pt(e[4], e[3]); this.ring(x, y, 50, '#ffd23c', 0.5, 4); this.onSound('portal'); }
+      else if (kind === 'clone') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 48, '#7ad9ff', 0.5, 4); this.onSound('clone'); }
+      else if (kind === 'steal') { this.banner(`${NAMES[e[1]]}: карманник!`, '#c58bff'); this.onSound('steal'); }
+      else if (kind === 'reflectset') { if (e[1] === this.me) { this.banner('🪞 Отражение активно!', '#7ce0ff'); this.onSound('reflect'); } }
+      else if (kind === 'reflect') { this.banner('🪞 ОТРАЖЕНИЕ!', '#7ce0ff'); this.onSound('reflect'); }
+      else if (kind === 'tax') { this.banner(`💸 ${NAMES[e[1]]} собрали налог (+${e[3]} 🔮)`, '#ffd23c'); this.onSound('steal'); }
+      else if (kind === 'berserk') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 52, '#ff453a', 0.5, 5); this.onSound('combo'); }
+      else if (kind === 'emp') { this.banner(`📡 ${NAMES[e[1]]}: ЭМИ!`, '#7ad9ff'); this.onSound('emp'); }
+      else if (kind === 'armageddon') { this.banner('☄☄☄ АРМАГЕДДОН!', '#ffd23c'); this.onSound('craft'); }
+      else if (kind === 'throne') { this.banner('👑 ТРОН БЕССМЕРТНЫХ!', '#7affb2'); this.onSound('revive'); }
+      else if (kind === 'mythic') { if (e[1] === this.me) { this.banner('✨ МИФИЧЕСКАЯ КАРТА!', '#ffd23c'); this.onSound('craft'); } }
+      else if (kind === 'veteran') { const [x, y] = this.pt(e[2], e[1]); this.ring(x, y, 54, '#ffd23c', 0.6, 5); this.onSound('upgrade'); }
+      else if (kind === 'gift') { this.banner(e[3] === 'shield' ? `🤝 ${NAMES[e[1]]} подарили щит ${NAMES[e[2]]}!` : `🤝 ${NAMES[e[1]]} передали 1 🔮 ${NAMES[e[2]]}!`, '#8fd14f'); this.onSound('sparkle'); }
+      else if (kind === 'sticker') { const [x, y] = this.pt(e[2], e[1]); this.stickers.push({ x, y, icon: STICKER_ICON[e[3]] || '😀', life: 2.6, max: 2.6 }); this.onSound('sticker'); }
     }
     update(dt) {
       this.t += dt; this.shake = Math.max(0, this.shake - dt); this.flashA = Math.max(0, this.flashA - dt * 1.6);
       for (const p of this.pieces.values()) { const f = Math.min(1, dt * 14); p.x += (p.tx - p.x) * f; p.y += (p.ty - p.y) * f; p.s = Math.min(1, (p.s ?? 1) + dt * 5); }
       for (const q of this.parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.97; q.vy += q.dia ? 120 * dt : 60 * dt; }
       this.parts = this.parts.filter((q) => q.life > 0);
-      for (const arr of ['rings', 'texts', 'trails', 'decals', 'bolts']) { for (const o of this[arr]) o.life -= dt; this[arr] = this[arr].filter((o) => o.life > 0); }
+      for (const arr of ['rings', 'texts', 'trails', 'decals', 'bolts', 'stickers']) { for (const o of this[arr]) o.life -= dt; this[arr] = this[arr].filter((o) => o.life > 0); }
+      for (const c of this.cars) c.x += c.d * 8 * dt;
+      for (const b of this.bombs) b.left -= dt;
       for (const b of this.boats) b.t += dt; this.boats = this.boats.filter((b) => b.t < b.dur + 0.5);
       for (const k of this.strikes) k.left -= dt;
       if (this.navy) { this.navy.life -= dt; if (this.navy.life <= 0) this.navy = null; }
@@ -143,12 +177,41 @@
       for (const d of this.decals) { ctx.globalAlpha = Math.min(1, d.life / d.max) * 0.5; ellipse(ctx, d.x, d.y, d.r, d.r * 0.85, '#15110e'); }
       ctx.globalAlpha = 1;
       for (const h of this.hints) { const [x, y] = this.sq(h[0], h[1]); const cap = [...this.pieces.values()].some((p) => p.r === h[0] && p.c === h[1]); if (cap) circle(ctx, x, y, S * 0.44, null, 'rgba(220,60,40,.85)', 4); else circle(ctx, x, y, S * 0.15, 'rgba(0,0,0,.28)'); }
+      if (this.spellTargets && this.spellTargets.length) {
+        const col = this.spellColor || '#ffd23c', many = this.spellTargets.length > 24, al = (many ? 0.14 : 0.28) + 0.08 * Math.sin(this.t * 8);
+        for (const [r, c] of this.spellTargets) {
+          const [x1, y1] = this.pt(r, c), [x2, y2] = this.pt(r + 1, c + 1), px = Math.min(x1, x2), py = Math.min(y1, y2);
+          ctx.save(); ctx.fillStyle = col; ctx.globalAlpha = al; ctx.fillRect(px, py, S, S);
+          ctx.globalAlpha = many ? 0.5 : 0.95; ctx.strokeStyle = col; ctx.lineWidth = many ? 1.5 : 2.5; ctx.strokeRect(px + 2, py + 2, S - 4, S - 4); ctx.restore();
+        }
+      }
+      if (this.spellHoverRow != null) {
+        const [, y1] = this.pt(this.spellHoverRow, 0), [, y2] = this.pt(this.spellHoverRow + 1, 0), py = Math.min(y1, y2);
+        ctx.save(); ctx.fillStyle = this.spellColor || '#ff8a5c'; ctx.globalAlpha = 0.26; ctx.fillRect(0, py, this.w, S); ctx.restore();
+      }
       for (const m of this.mines) { const [x, y] = this.sq(m[0], m[1]), bl = Math.floor(this.t * 3) % 2 === 0; ctx.save(); ctx.translate(x, y); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(ctx, Math.cos(a) * 8, Math.sin(a) * 8, Math.cos(a) * 15, Math.sin(a) * 15, '#2b2b30', 3.5); } circle(ctx, 0, 0, 10, '#3a3a40', '#16161a', 2); circle(ctx, 0, 0, 4, bl ? '#ff4a3a' : '#7a1f18'); ctx.restore(); }
       for (const st of this.stars) { const [x, y] = this.sq(st[0], st[1]), pr = 1 + 0.12 * Math.sin(this.t * 5); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(this.t * 2) * 0.25); ctx.scale(pr, pr); ctx.shadowColor = '#ffd23c'; ctx.shadowBlur = 14; ctx.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? 8 : 19, an = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } ctx.closePath(); ctx.fillStyle = '#ffd23c'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff3b0'; ctx.stroke(); ctx.restore(); }
       for (const k of this.strikes) { const [x, y] = this.sq(k.r, k.c), prog = 1 - Math.max(0, k.left) / k.total; drawCrosshair(ctx, x, y, k.type === 'meteor' ? S * 0.9 : S * 0.45, prog, k.type === 'bolt' ? '#9cc4ff' : '#ff5a3c'); }
       for (const tr of this.trails) { const a = tr.life / tr.max, g = ctx.createLinearGradient(tr.x1, tr.y1, tr.x2, tr.y2); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, tr.cap ? `rgba(255,120,80,${0.55 * a})` : `rgba(255,255,255,${0.4 * a})`); ctx.strokeStyle = g; ctx.lineWidth = 12 * a + 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke(); }
       const list = [...this.pieces.values()].sort((a, b) => a.y - b.y);
-      for (const p of list) { if (p.hide && this.t < p.hide) continue; const sel = this.selected && this.selected[0] === p.r && this.selected[1] === p.c; CW.drawPiece(ctx, p.kind, pcol(p.color), p.x, p.y, S * 0.94 * Math.min(1, p.s ?? 1), { lift: sel }); if (p.ctl && p.ctl !== p.color) circle(ctx, p.x + S * 0.3, p.y + S * 0.3, 6, COL[p.ctl], '#fff', 2); }
+      for (const p of list) {
+        if (p.hide && this.t < p.hide) continue;
+        const sel = this.selected && this.selected[0] === p.r && this.selected[1] === p.c;
+        if (p.kills >= 1) circle(ctx, p.x, p.y + 2, S * 0.43, null, p.kills >= 3 ? '#ffd23c' : p.kills === 2 ? '#d7e0ea' : '#cd7f32', 2);
+        if (p.berserk) circle(ctx, p.x, p.y, S * 0.45, 'rgba(255,65,50,.22)', '#ff453a', 2.5);
+        if (p.revived) circle(ctx, p.x, p.y, S * 0.4, 'rgba(90,255,160,.12)', 'rgba(90,255,160,.6)', 1.5);
+        if (p.kind === 'K' && this.totems && this.totems[p.color]) circle(ctx, p.x, p.y, S * 0.46, 'rgba(255,210,60,.16)', '#ffd23c', 2.5);
+        CW.drawPiece(ctx, p.kind, pcol(p.color), p.x, p.y, S * 0.94 * Math.min(1, p.s ?? 1), { lift: sel });
+        if (p.ctl && p.ctl !== p.color) circle(ctx, p.x + S * 0.3, p.y + S * 0.3, 6, COL[p.ctl], '#fff', 2);
+      }
+      for (const b of this.bombs) {
+        const [x, y] = this.sq(b.r, b.c), bl = Math.floor(Math.max(b.left, 0) * 10) % 2 === 0;
+        circle(ctx, x, y + 3, 12, '#19191c', bl ? '#e63228' : '#444', 2); circle(ctx, x + 8, y - 10, 4, bl ? '#ffd23c' : '#ff781e');
+      }
+      for (const car of this.cars) {
+        const [x, y] = this.pt(car.row + 0.5, car.x);
+        rrect(ctx, x - 38, y - 18, 76, 36, 12, '#fafafa', '#222', 2); rrect(ctx, x - 12, y - 13, 24, 26, 6, '#1a1a22');
+      }
       for (const f of this.frozen) { const [x, y] = this.sq(f.r, f.c); ctx.save(); ctx.globalAlpha = Math.min(1, f.left / 2) * 0.9; rrect(ctx, x - S * 0.4, y - S * 0.44, S * 0.8, S * 0.88, 9, 'rgba(160,220,255,.55)', '#e9f9ff', 2); line(ctx, x - 12, y - 14, x + 2, y + 2, 'rgba(255,255,255,.8)', 1.5); line(ctx, x + 2, y + 2, x + 14, y - 6, 'rgba(255,255,255,.8)', 1.5); ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('❄', x + S * 0.26, y - S * 0.26); ctx.restore(); }
       for (const h of this.shields) { const [x, y] = this.sq(h.r, h.c), a = Math.min(1, h.left / 2), pr = 1 + 0.04 * Math.sin(this.t * 6); ctx.save(); ctx.globalAlpha = 0.9 * a; ctx.translate(x, y - 2); ctx.scale(pr, pr); const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 28); g.addColorStop(0, 'rgba(120,220,255,.05)'); g.addColorStop(1, 'rgba(120,220,255,.45)'); circle(ctx, 0, 0, 28, g, 'rgba(190,240,255,.95)', 2); ctx.restore(); }
       for (const k of this.strikes) { const [x, y] = this.sq(k.r, k.c), kk = Math.max(0, k.left) / k.total; if (k.type === 'meteor') drawMeteor(ctx, x, y, kk); else if (k.type === 'air') drawFallingBomb(ctx, x, y, kk); }
@@ -172,6 +235,11 @@
         ctx.restore();
       }
       ctx.restore();
+      for (const st of this.stickers) {
+        const k = 1 - st.life / st.max;
+        ctx.save(); ctx.translate(st.x, st.y - k * 24); ctx.globalAlpha = k > 0.72 ? (1 - k) / 0.28 : 1;
+        ctx.font = '900 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(st.icon, 0, 0); ctx.restore();
+      }
       if (this.flashA > 0) { ctx.globalAlpha = Math.min(0.6, this.flashA); ctx.fillStyle = this.flashC; ctx.fillRect(0, 0, this.w, this.h); ctx.globalAlpha = 1; }
       if (this.bannerO) {
         const b = this.bannerO, k = 1 - b.life / b.max, a = k < 0.1 ? k / 0.1 : k > 0.8 ? (1 - k) / 0.2 : 1; ctx.save(); ctx.globalAlpha = a; ctx.font = "900 26px 'Segoe UI', Arial, sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

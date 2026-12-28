@@ -6,8 +6,8 @@ const path = require('path');
 const crypto = require('crypto');
 const ws = require('./lib/ws');
 const store = require('./lib/store');
-const { Match } = require('./lib/game');
-const { Match4, COLORS: COLORS4 } = require('./lib/game4');
+const { Match, normMut } = require('./lib/game');
+const { Match4, COLORS: COLORS4, normMut4 } = require('./lib/game4');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -140,14 +140,23 @@ async function handle(c, m) {
     case 'logout': if (c.token) { store.dropSession(c.token); guestTokens.delete(c.token); } leaveAll(c); online.delete(c.key); c.key = null; c.token = null; return send(c, { t: 'loggedout' });
     case 'queue': return joinQueue(c);
     case 'unqueue': return leaveQueue(c, true);
-    case 'bot': return startBot(c, m.level);
-    case 'create': return createRoom(c);
-    case 'bot4': return startBot4(c, m.level, modeOf(m));
-    case 'create4': return createRoom4(c, modeOf(m));
+    case 'bot': return startBot(c, m.level, m.mut);
+    case 'create': return createRoom(c, m.mut);
+    case 'bot4': return startBot4(c, m.level, modeOf(m), m.mut);
+    case 'create4': return createRoom4(c, modeOf(m), m.mut);
     case 'start4': return startRoom4(c, m.level);
+    case 'mut': return setMut(c, m.mut);
     case 'move4': if (c.game4 && !c.game4.ended) c.game4.match.tryMove(c.col4, m.f, m.to); return;
     case 'moves4': if (c.game4 && !c.game4.ended) send(c, { t: 'hints4', f: m.f, to: c.game4.match.legal(c.col4, m.f) }); return;
     case 'resign4': if (c.game4 && !c.game4.ended) c.game4.match.resign(c.col4); return;
+    case 'spell4': if (c.game4 && !c.game4.ended) c.game4.match.castSpell(c.col4, m.id, m.to); return;
+    case 'salvage4': if (c.game4 && !c.game4.ended) c.game4.match.salvageCard(c.col4, m.id); return;
+    case 'revive4': if (c.game4 && !c.game4.ended) c.game4.match.reviveFromGrave(c.col4, m.gid, m.to); return;
+    case 'craft4': if (c.game4 && !c.game4.ended) c.game4.match.craftMythic(c.col4, m.ids); return;
+    case 'sacrifice4': if (c.game4 && !c.game4.ended) c.game4.match.sacrificePiece(c.col4, m.pos); return;
+    case 'upgrade4': if (c.game4 && !c.game4.ended) c.game4.match.buyUpgrade(c.col4, m.node); return;
+    case 'gift4': if (c.game4 && !c.game4.ended) c.game4.match.giftAlly(c.col4, m.kind); return;
+    case 'sticker4': if (c.game4 && !c.game4.ended) c.game4.match.sendSticker(c.col4, m.r, m.c, String(m.code || '')); return;
     case 'join': return joinRoom(c, String(m.code || '').toUpperCase().trim());
     case 'leave': return leaveRoom(c);
     case 'ready': return setReady(c, !!m.v);
@@ -155,7 +164,12 @@ async function handle(c, m) {
     case 'move': if (c.game && !c.game.ended) { c.game.match.tryMove(c.color, m.f, m.to); } return;
     case 'resign': if (c.game && !c.game.ended) c.game.match.resign(c.color); return;
     case 'spell': if (c.game && !c.game.ended) { c.game.match.castSpell(c.color, m.id, m.to); } return;
+    case 'salvage': if (c.game && !c.game.ended) { c.game.match.salvageCard(c.color, m.id); } return;
+    case 'revive': if (c.game && !c.game.ended) { c.game.match.reviveFromGrave(c.color, m.gid, m.to); } return;
+    case 'craft': if (c.game && !c.game.ended) { c.game.match.craftMythic(c.color, m.ids); } return;
+    case 'sacrifice': if (c.game && !c.game.ended) { c.game.match.sacrificePiece(c.color, m.pos); } return;
     case 'upgrade': if (c.game && !c.game.ended) { c.game.match.buyUpgrade(c.color, m.node); } return;
+    case 'sticker': if (c.game && !c.game.ended) { c.game.match.sendSticker(c.color, m.r, m.c, String(m.code || '')); } return;
     case 'top': return send(c, { t: 'top', list: store.top(20) });
     case 'profile': return send(c, { t: 'profile', user: me(c), recent: c.guest ? [] : store.recent(c.nick) });
     default:
@@ -182,18 +196,24 @@ function leaveAll(c) { leaveQueue(c); leaveRoom(c); }
 // ------------------------------------------------------------------ комнаты по коду
 function roomState(r) {
   const info = (x) => (x ? { nick: x.nick, rating: x.guest ? null : store.user(x.key).rating } : null);
-  return { host: info(r.host), guest: info(r.guest), ready: r.ready };
+  return { host: info(r.host), guest: info(r.guest), ready: r.ready, mut: r.mut || normMut() };
 }
 function pushRoom(r) { for (const p of [r.host, r.guest]) if (p) send(p, Object.assign({ t: 'room', code: r.code, you: p === r.host ? 'host' : 'guest' }, roomState(r))); }
 
 function busy(c) { return c.queued || c.room || (c.game && !c.game.ended) || (c.game4 && !c.game4.ended); }
 
-function createRoom(c) {
+function createRoom(c, mut) {
   if (busy(c)) return err(c, 'Сначала закончите текущее действие.');
   let code;
   do { code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join(''); } while (rooms.has(code));
-  const r = { code, host: c, guest: null, ready: false };
+  const r = { code, host: c, guest: null, ready: false, mut: normMut(mut) };
   rooms.set(code, r); c.room = code; pushRoom(r);
+}
+function setMut(c, mut) {
+  const r = c.room && rooms.get(c.room);
+  if (!r || r.host !== c) return;
+  r.mut = r.four ? normMut4(mut) : normMut(mut);
+  if (r.four) pushRoom4(r); else pushRoom(r);
 }
 function joinRoom(c, code) {
   if (busy(c)) return err(c, 'Сначала закончите текущее действие.');
@@ -228,26 +248,26 @@ function leaveRoom(c, quiet) {
 }
 function pushRoom4(r) {
   const list = r.players.map((x) => ({ nick: x.nick, rating: x.guest ? null : store.user(x.key).rating }));
-  r.players.forEach((p, i) => send(p, { t: 'room4', teams: !!r.teams, mode: r.teams || null, code: r.code, you: i, host: p === r.host, players: list }));
+  r.players.forEach((p, i) => send(p, { t: 'room4', teams: !!r.teams, mode: r.teams || null, code: r.code, you: i, host: p === r.host, players: list, mut: r.mut || normMut4() }));
 }
 function newCode() { let code; do { code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join(''); } while (rooms.has(code)); return code; }
 const modeOf = (m) => (m.mode === 'field' ? 'field' : m.teams ? 'cross' : false);
-function createRoom4(c, teams) {
+function createRoom4(c, teams, mut) {
   if (busy(c)) return err(c, 'Сначала закончите текущее действие.');
-  const code = newCode(), r = { code, four: true, teams, host: c, players: [c] };
+  const code = newCode(), r = { code, four: true, teams, host: c, players: [c], mut: normMut4(mut) };
   rooms.set(code, r); c.room = code; pushRoom4(r);
 }
 function startRoom4(c, level) {
   const r = rooms.get(c.room);
   if (!r || !r.four || r.host !== c) return;
-  startGame4(r.players.slice(), level, r, r.teams);
+  startGame4(r.players.slice(), level, r, r.teams, r.mut);
 }
-function startBot4(c, level, teams) {
+function startBot4(c, level, teams, mut) {
   if (busy(c)) return err(c, 'Сначала закончите текущее действие.');
-  startGame4([c], level, null, teams);
+  startGame4([c], level, null, teams, mut);
 }
 const BOT_NAMES = ['Рекс 🤖', 'Нова 🤖', 'Гамбит 🤖', 'Ферзь 🤖'];
-function startGame4(players, level, room, teams) {
+function startGame4(players, level, room, teams, mut) {
   level = [1, 2, 3, 4].includes(Number(level)) ? Number(level) : 2;
   // командная игра: первые двое - союзники (напротив: места 0 и 2), остальные - соперники; иначе места случайно
   const order = [];
@@ -260,21 +280,23 @@ function startGame4(players, level, room, teams) {
     if (c) { seats.push({ client: c, key: c.key, nick: c.nick, rating: c.guest ? null : store.user(c.key).rating, bot: false }); levels.push(0); }
     else { seats.push({ client: null, key: 'bot' + i, nick: BOT_NAMES[i], rating: null, bot: true }); levels.push(level); }
   }
-  const g = { id: gameSeq++, match: new Match4(levels, teams), seats, room, teams: teams || false, ended: false, last: Date.now(), tick: 0 };
+  const g = { id: gameSeq++, match: new Match4(levels, teams, mut), seats, room, teams: teams || false, ended: false, last: Date.now(), tick: 0 };
   games4.set(g.id, g);
   seats.forEach((s, i) => { if (s.client) { s.client.game4 = g; s.client.col4 = COLORS4[i]; byUser4.set(s.key, g); sendStart4(g, i); } });
 }
 function sendStart4(g, i) {
-  const s = g.seats[i];
-  send(s.client, { t: 'start4', teams: !!g.teams, mode: g.teams || null, id: g.id, you: COLORS4[i], players: g.seats.map((x, k) => ({ color: COLORS4[k], nick: x.nick, rating: x.rating, bot: x.bot })) });
-  send(s.client, g.match.snapshot());
+  const s = g.seats[i], col = COLORS4[i];
+  send(s.client, { t: 'start4', teams: !!g.teams, mode: g.teams || null, id: g.id, you: col, players: g.seats.map((x, k) => ({ color: COLORS4[k], nick: x.nick, rating: x.rating, bot: x.bot })) });
+  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col) }));
 }
 function endGame4(g) {
   g.ended = true;
   const m = g.match;
+  const nickByCol = {}; g.seats.forEach((x, k) => { nickByCol[COLORS4[k]] = x.nick; });
+  const awards = m.awards(nickByCol);
   g.seats.forEach((s, i) => {
     byUser4.delete(s.key);
-    if (s.client) { s.client.game4 = null; s.client.col4 = null; send(s.client, { t: 'end4', teams: !!g.teams, mode: g.teams || null, winner: m.winner, reason: m.reason, you: COLORS4[i], place: m.place.slice().reverse() }); }
+    if (s.client) { s.client.game4 = null; s.client.col4 = null; send(s.client, { t: 'end4', teams: !!g.teams, mode: g.teams || null, winner: m.winner, reason: m.reason, you: COLORS4[i], place: m.place.slice().reverse(), awards }); }
   });
   games4.delete(g.id);
   if (g.room) { const r = rooms.get(g.room.code); if (r) { r.players = r.players.filter((q) => q.ws.open); if (!r.host.ws.open) { rooms.delete(r.code); } else pushRoom4(r); } }
@@ -284,7 +306,7 @@ function startRoom(c) {
   const r = rooms.get(c.room);
   if (!r || r.host !== c) return;
   if (!r.guest || !r.ready) return err(c, 'Ждём второго игрока и его готовности.');
-  startGame(seatOf(r.host), seatOf(r.guest), 'pvp', false, r);
+  startGame(seatOf(r.host), seatOf(r.guest), 'pvp', false, r, undefined, r.mut);
 }
 
 // ------------------------------------------------------------------ матчмейкинг
@@ -326,15 +348,15 @@ setInterval(() => {
 function seatOf(c) { return { key: c.key, nick: c.nick, guest: c.guest, rating: c.guest ? null : store.user(c.key).rating, client: c, discAt: null }; }
 const botSeat = () => ({ key: 'bot', nick: 'Компьютер', guest: true, bot: true, rating: null, client: null, discAt: null });
 
-function startBot(c, level) {
+function startBot(c, level, mut) {
   if (busy(c)) return err(c, 'Сначала закончите текущее действие.');
   level = [1, 2, 3, 4].includes(Number(level)) ? Number(level) : 2;
   const b = botSeat(); b.nick = ['', 'Новичок 🤖', 'Компьютер 🤖', 'Гроссмейстер 🤖', 'Монстр 👹'][level];
-  startGame(seatOf(c), b, 'bot', false, null, level);
+  startGame(seatOf(c), b, 'bot', false, null, level, mut);
 }
 
-function startGame(w, b, mode, ranked, room, level) {
-  const g = { id: gameSeq++, match: new Match(mode, level), seats: { w, b }, ranked, room, ended: false, last: Date.now(), tick: 0 };
+function startGame(w, b, mode, ranked, room, level, mut) {
+  const g = { id: gameSeq++, match: new Match(mode, level, mut), seats: { w, b }, ranked, room, ended: false, last: Date.now(), tick: 0 };
   games.set(g.id, g);
   for (const col of ['w', 'b']) {
     const s = g.seats[col];
@@ -345,7 +367,7 @@ function sendStart(g, col) {
   const s = g.seats[col];
   const info = (x) => ({ nick: x.nick, rating: x.rating, bot: !!x.bot });
   send(s.client, { t: 'start', id: g.id, you: col, ranked: g.ranked, mode: g.match.mode, white: info(g.seats.w), black: info(g.seats.b) });
-  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col) }));
+  send(s.client, Object.assign({}, g.match.snapshot(), { cards: g.match.cardsView(col), trojans: g.match.trojansView(col) }));
 }
 function rejoin(c, g) {
   for (const col of ['w', 'b']) {
@@ -364,12 +386,13 @@ function endGame(g) {
   const m = g.match;
   let res = null;
   if (g.ranked && !g.seats.w.guest && !g.seats.b.guest) res = store.recordGame(g.seats.w.key, g.seats.b.key, m.winner, m.reason);
+  const awards = m.awards(g.seats.w.nick, g.seats.b.nick);
   for (const col of ['w', 'b']) {
     const s = g.seats[col];
     byUser.delete(s.key);
     if (s.client) {
       s.client.game = null; s.client.color = null;
-      send(s.client, { t: 'end', winner: m.winner, reason: m.reason, you: col, ranked: g.ranked, delta: res ? res[col].delta : null, rating: res ? res[col].rating : null });
+      send(s.client, { t: 'end', winner: m.winner, reason: m.reason, you: col, ranked: g.ranked, delta: res ? res[col].delta : null, rating: res ? res[col].rating : null, awards });
     }
   }
   games.delete(g.id);
@@ -402,7 +425,7 @@ setInterval(() => {
       for (const col of ['w', 'b']) {
         const s = g.seats[col];
         if (s.client && s.client.ws.open) {
-          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(col) })));
+          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(col), trojans: g.match.trojansView(col) })));
         }
       }
     }
@@ -416,8 +439,12 @@ setInterval(() => {
     const dt = Math.min(0.1, (now - g.last) / 1000); g.last = now;
     g.match.update(dt); g.tick++;
     if (g.tick % 2 === 0 || g.match.over) {
-      const snap = JSON.stringify(g.match.snapshot());
-      for (const s of g.seats) if (s.client && s.client.ws.open) s.client.ws.send(snap);
+      const base = g.match.snapshot();
+      g.seats.forEach((s, i) => {
+        if (s.client && s.client.ws.open) {
+          s.client.ws.send(JSON.stringify(Object.assign({}, base, { cards: g.match.cardsView(COLORS4[i]) })));
+        }
+      });
     }
     if (!g.seats.some((s) => s.client) && now - g.last > 0 && g.seats.every((s) => !s.client)) { if (!g.empty) g.empty = now; else if (now - g.empty > 60000) { g.match.finish(null, 'abandoned'); } } else g.empty = 0;
     if (g.match.over) endGame4(g);
